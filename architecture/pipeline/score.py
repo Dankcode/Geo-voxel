@@ -1,4 +1,4 @@
-"""Score every mathematical algorithm of the FreeCAD design pipeline against Merrell, Schkufza & Koltun (2010).
+"""Score every mathematical algorithm of the design pipeline against Merrell, Schkufza & Koltun (2010).
 
 Each algorithm gets   S = 1 + 9 · (0.4 · F + 0.6 · Q)   on a 1–10 scale, 7 = pass (0.4F + 0.6Q ≥ 2/3), where
   F ∈ [0, 1]  fidelity: share of the paper's specified elements the code implements (checklist below, each item

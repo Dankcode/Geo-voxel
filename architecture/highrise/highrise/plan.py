@@ -2,7 +2,7 @@
 
 A plan is a dict with keys: id, gfa (m2), rooms {rid: {type, rects}}, links [(a,b,kind)],
 win {rid: "NSEW"}. Coordinates are mm, x east, y south (north at the top of a drawing).
-Everything here is pure Python so it runs in the repo's micromamba env or plain python3.
+Everything here is pure Python so it runs in the repo's .venv or plain python3.
 """
 from collections import defaultdict, deque
 

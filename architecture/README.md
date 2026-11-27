@@ -3,7 +3,7 @@
 Pick a spot anywhere in the world. For each house within 1–2 blocks of it, this pipeline does five things:
 - plans every room with the layout optimisation of Merrell, Schkufza & Koltun (2010);
 - furnishes the rooms (Germer & Schwarz 2009; Merrell et al. 2011);
-- builds the house in FreeCAD, with real walls, stock-size doors and windows, stairs and straight-skeleton roofs;
+- builds the house as a 3D model (IFC4), with real walls, stock-size doors and windows, stairs and straight-skeleton roofs;
 - checks it against a design gate built from building-code rules;
 - exports it for a game, including every door's facing and the garage's bearing against the street.
 
@@ -11,36 +11,32 @@ All of it is the planned algorithm. No AI model takes part in generation. The on
 
 ## Use it without a command line
 
-1. Open the house viewer. It is published with the app at `https://dankcode.github.io/Geo-voxel/houses/`, and the Place Builder's **Design the houses here →** link opens it at the Place Builder's current spot.
-2. Click **World map · generate an area**. Go to a place by typing an address, a place name or a latitude and longitude. Bundled Baton Rouge data draws at once; anywhere else the map loads OpenStreetMap live.
-3. Click the map to centre the area. Set the radius between 1 and 2 blocks (default 1.5; one block is about 110 m). Choose a style for the area or per house, then press **Request generation**.
-4. A pre-filled GitHub issue opens. Sign in and submit it.
-5. The **Generate houses** workflow (`.github/workflows/generate-houses.yml`) handles the rest:
-   - It plans, models and exports the houses.
-   - It commits them to `architecture/areas/<id>/` and the viewer bundle `app/public/houses/`.
-   - It redeploys the site and comments the result on the issue.
-
-The workflow runs only when the repository owner (or a collaborator with write access) opens the request, or when the owner approves someone else's request by adding the `approved` label. So only the owner decides what changes the published designs.
-
-To regenerate a building in another style, open it in the 3D view, pick a style and press **Regenerate**. The rooms and layout stay the same and only the style template changes, as in the paper's Fig. 9 (Cottage, Italianate, Tudor, Craftsman, and 16 more). This opens the restyle request.
+Open the viewer with `npm run app` (README → Install) and use its buttons: **Map generator → Request generation**
+plans a new area, **Regenerate…** plans a house again with other room counts or another style, and **Edit house data**
+changes the styles and room sizes themselves ([docs/EDIT-HOUSE-DATA.md](../docs/EDIT-HOUSE-DATA.md)). Each button runs
+`pipeline/run_request.py` on your computer. The published viewer (`https://dankcode.github.io/Geo-voxel/houses/`) can
+browse and export everything, and shows the command to run for anything new.
 
 ## What is in here
 
 | Path | What it is |
 |---|---|
-| `pipeline/` | The Python pipeline. The entry points are `run_request.py` (one request issue), `generate_area.py` (an area or a restyle), `fetch_osm.py` (OpenStreetMap for any place) and `export_game.py`. |
+| `pipeline/` | The Python pipeline. The entry points are `run_request.py` (one request from the viewer), `generate_area.py` (an area or a restyle), `fetch_osm.py` (OpenStreetMap for any place) and `export_game.py`. `kernel.py` is the solid modeller (manifold3d) and `ifcwrite.py` the IFC4 writer (plain Python). |
+| `pipeline/browser.py`, `pipeline/m3js.py` | Run the pipeline inside a web page (Pyodide): in-process stand-ins for subprocess and urllib, and manifold3d's API on its WebAssembly build. `build_browser.py` packs everything into `app/public/houses/gen/`. |
+| `pipeline/roofgen/wasm/` | The roof tool built to WebAssembly (`build-wasm.sh`), for the browser. |
+| `pipeline/housedata.py` | Reads your house data (`data/house-data.json`): style and room-size changes on top of `styles.py` and `programs.py`. |
 | `pipeline/roofgen/` | The roof tool: a CGAL 6 weighted straight skeleton, built with `build.sh`. |
 | `pipeline/furnmcp/` | The furniture-editing MCP server. It is off by default. |
-| `data/` | The bundled OpenStreetMap extracts: south Baton Rouge. Fetched places are added as `data/area-…`. |
+| `data/` | The bundled OpenStreetMap extracts (south Baton Rouge; fetched places are added as `data/area-…`), and your `house-data.json` once you save one (`house-data.example.json` shows the format). |
 | `areas/<id>/` | Each generated area: `area.json` (the manifest), `plans/` (room plans), `exports/` (game exports), `deliver/` (IFC models, blueprints, specs, gate reports) and `chk/` (gate specs). |
 | `areas/examples/` | The example sample: the five competition houses, replanned under the current rules. |
 | `viewer/` | The house viewer's source. `build_viewer.py` turns it, plus every area, into `app/public/houses/`. |
-| `environment.yml` | The conda-forge environment: Python 3.11, FreeCAD 1.0, CGAL 6, numpy, scipy and shapely. |
+| `requirements.txt` | The Python packages, all from PyPI: numpy, scipy, shapely, manifold3d, matplotlib. |
 
-To run it locally instead of through GitHub:
+From the command line:
 ```sh
-micromamba create -f architecture/environment.yml && micromamba activate houses
-bash architecture/pipeline/roofgen/build.sh
+python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
+bash architecture/pipeline/roofgen/build.sh   # needs CGAL 6: brew install cgal / apt install libcgal-dev
 python architecture/pipeline/generate_area.py --lat 30.4425 --lon -91.1659 --blocks 1.5 --id my-area
 python architecture/build_viewer.py   # then: npm run app → http://localhost:5180/houses/
 ```

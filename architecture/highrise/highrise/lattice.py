@@ -19,7 +19,7 @@ planned the same way here, with the same move functions (planner.slide, planner.
               bathrooms off it
 A move may shrink a room, never delete it (as in the houses). The result is the rooms' rectangles in the planner's
 dwelling frame (x = 0 on the core's centre line, y = 0 at the north face), so compile_unit, the scorecard, walls,
-furniture, FreeCAD and the drawings use it unchanged.
+furniture, the 3D model and the drawings use it unchanged.
 """
 import importlib.util
 import math

@@ -1,9 +1,9 @@
-"""Deliverables for every gated design of the Baton Rouge test: blueprint drawing (PNG + SVG), FreeCAD BIM model
-(.FCStd + IFC4 + mesh), the neutral spec for Blender, and a row of facts for the report.
+"""Deliverables for every gated design of the Baton Rouge test: blueprint drawing (PNG + SVG), BIM model
+(IFC4 + mesh), the neutral spec for Blender, and a row of facts for the report.
 Usage: python make_designs.py <plan-dir> <out-dir> <plan keys…>"""
 import os as _os_p0; _HERE = _os_p0.path.dirname(_os_p0.path.abspath(__file__)); _ARCH_OUT = _os_p0.environ.get("ARCH_OUT", _os_p0.path.join(_HERE, "..", "out"))
 import json, os, sys, time
-sys.path.insert(0, _HERE); sys.path.append(_os_p0.environ.get("FREECAD_LIB", _os_p0.path.join(sys.prefix, "lib")))
+sys.path.insert(0, _HERE)
 import numpy as np
 import blueprint as BP, spec as SP
 
@@ -11,11 +11,16 @@ src, dst = sys.argv[1], sys.argv[2]
 os.makedirs(f"{dst}/blueprints", exist_ok=True); os.makedirs(f"{dst}/bim", exist_ok=True); os.makedirs(f"{dst}/spec", exist_ok=True)
 J = lambda o: o.tolist() if hasattr(o, "tolist") else (o.item() if hasattr(o, "item") else str(o))
 rows = []
+try:                                         # the PNG/SVG drawings need matplotlib; the browser build skips them
+    import matplotlib  # noqa: F401
+    HAVE_MPL = True
+except ImportError:
+    HAVE_MPL = False
 for key in sys.argv[3:]:
     p = json.load(open(f"{src}/plan-{key}.json")); p["key"] = key
     bp = BP.build(p)
     name = p.get("name") or key
-    BP.draw(bp, f"{dst}/blueprints/{key}.png", f"{dst}/blueprints/{key}.svg",
+    if HAVE_MPL: BP.draw(bp, f"{dst}/blueprints/{key}.png", f"{dst}/blueprints/{key}.svg",
             title=f"{name} — design {key.split('-s')[-1]} (seed {p.get('seed')}) — {p['theme']['archetype'].replace('_', ' ')}, {p['theme']['style'].replace('_', ' ')}, {len(p['labels'])} storeys")
     s, _ = SP.build_spec(json.load(open(f"{src}/plan-{key}.json")) | {"key": key})
     json.dump(s, open(f"{dst}/spec/{key}.json", "w"), default=J)

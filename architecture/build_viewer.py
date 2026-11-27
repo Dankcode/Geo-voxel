@@ -1,18 +1,18 @@
-"""Build the house viewer bundle (2026-11-03): app/public/houses/ — served by the Place Builder app and GitHub Pages.
+"""Build the house viewer bundle (2026-11-03): app/public/houses/ — served by `npm run app` and GitHub Pages.
 
     python architecture/build_viewer.py
 
-Reads every generated area (architecture/areas/<id>/area.json, with its plans, exports and FreeCAD meshes), plus the
+Reads every generated area (architecture/areas/<id>/area.json, with its plans, exports and meshes), plus the
 Chinese high-rise buildings in architecture/highrise/buildings/<id>/, and writes:
   index.html, assets/          the 3D / blueprint viewer and the world-map tool (assets/worldmap.js)
-  models/<vk>.mesh.json        the FreeCAD model of each built house, as triangles
+  models/<vk>.mesh.json        the 3D model of each built house, as triangles
   plans/<vk>.json              the in-page blueprint (rooms, walls, doors, windows, furniture outlines)
   exports/<vk>.building.json   the game export (rooms, doors and their facing, garage orientation, furniture)
   models/index.json            the building list, grouped by area (the example sample first)
   areas/index.json             the areas the world map shows (centre, radius, houses with footprints)
   map/map.json                 footprints and streets of the bundled data sets (the map draws live OSM elsewhere)
   config.json                  the GitHub repository that takes generation requests
-Then prunes the large regenerable files (FreeCAD .FCStd and backups, mesh JSON) from areas/*/deliver: the bundle keeps
+Then prunes the large regenerable files (mesh JSON; old .FCStd files) from areas/*/deliver: the bundle keeps
 the meshes, the IFC files stay with each area.
 """
 import glob, json, math, os, re, shutil, subprocess, sys
@@ -26,11 +26,15 @@ vkey = lambda aid, k: re.sub(r"[^A-Za-z0-9_]", "_", f"{aid}__{k}".replace("~", "
 sty = lambda s: str(s or "").replace("_", " ")
 
 
-def main():
+def main(only=None, out=None):
+    """The whole bundle; or, with only= (viewer keys) and out=, just those buildings' files in out/ (the browser
+    generator: architecture/pipeline/browser.py), leaving the bundle alone."""
+    partial = only is not None
     keep_models = {}
-    if os.path.isdir(os.path.join(N, "models")):        # meshes already in the bundle (their FreeCAD source was pruned)
+    if os.path.isdir(os.path.join(N, "models")):        # meshes already in the bundle (their source was pruned)
         for f in glob.glob(os.path.join(N, "models", "*.mesh.json")): keep_models[os.path.basename(f)] = f
-    tmp = N + ".new"; shutil.rmtree(tmp, ignore_errors=True)
+    tmp = out if partial else N + ".new"
+    if not partial: shutil.rmtree(tmp, ignore_errors=True)
     for d in ("assets", "models", "plans", "exports", "map", "areas"): os.makedirs(os.path.join(tmp, d), exist_ok=True)
     lib, ITEMS, RI = SP.furniture_library()
     ids = sorted((os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(ROOT, "areas", "*", "area.json"))), key=lambda a: (a != "examples", a))
@@ -46,6 +50,7 @@ def main():
         ah = []
         for h in A["houses"]:
             k = h.get("key"); r = designs.get(k); vk = vkey(aid, k)
+            if partial and vk not in only: continue
             rec = dict(key=k, vk=vk, osm_id=h["osm_id"], address=h.get("address"), street=h.get("street"), archetype=h.get("archetype"),
                        style=h.get("style"), storeys=h.get("storeys"), gate=h.get("gate"), distance_m=h.get("distance_m"),
                        restyled_from=h.get("restyled_from"), regenerated_from=h.get("regenerated_from"), counts=h.get("counts"),
@@ -84,25 +89,37 @@ def main():
             idx.append(dict(key=vk, name=name + tag, archetype=rec["archetype"], style=rec["style"],
                             storeys=storeys, group=group, sub=f"{sty(rec['style'])} · {beds} bed · " + ("all checks pass ✓" if h.get("gate") == "pass" else "checks fail ✗")))
             ah.append(rec); print(aid, vk, rec["style"], h.get("gate"), flush=True)
+        if partial and not ah: continue
         areas.append(dict(id=aid, title=("Example houses" if aid == "examples" else title), center=A.get("center"), radius_m=A.get("radius_m"),
                           blocks=A.get("blocks"), created=A.get("created"), style=A.get("style"), houses=ah, skipped=len(A.get("skipped", []))))
-    add_highrise(tmp, idx)
+    add_highrise(tmp, idx, only)
     json.dump(idx, open(os.path.join(tmp, "models", "index.json"), "w"))
     json.dump(areas, open(os.path.join(tmp, "areas", "index.json"), "w"))
+    if partial:
+        return idx, areas
     json.dump(dict(repo=REPO_SLUG, issues=f"https://github.com/{REPO_SLUG}/issues", max_houses=12, block_m=110), open(os.path.join(tmp, "config.json"), "w"), indent=1)
     build_map(os.path.join(tmp, "map", "map.json"))
-    for f in ("assets/index-merrell3.js", "assets/plan2d.js", "assets/worldmap.js", "assets/ui.js"): shutil.copy(os.path.join(SRC, f), os.path.join(tmp, f))
+    for f in ("assets/index-merrell3.js", "assets/plan2d.js", "assets/worldmap.js", "assets/ui.js", "assets/editor.js", "assets/local-store.js", "assets/gen-worker.js"): shutil.copy(os.path.join(SRC, f), os.path.join(tmp, f))
+    write_house_data(os.path.join(tmp, "data", "house-data.json"))
     shutil.copy(os.path.join(SRC, "index.html"), os.path.join(tmp, "index.html"))
     shutil.rmtree(N, ignore_errors=True); os.rename(tmp, N)
     prune()
     print(len(idx), "buildings in", len(areas), "groups →", os.path.relpath(N, REPO))
 
 
-def add_highrise(tmp, idx):
+def write_house_data(path):
+    """The Edit house data panel's data for a static copy of the viewer (GitHub Pages): fields, styles, room sizes."""
+    import housedata as HD
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(HD.dump(), open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+
+
+def add_highrise(tmp, idx, only=None):
     """Chinese high-rise test buildings (architecture/highrise/buildings/<id>/, including facade variants
     <id>-<style>/): mesh, blueprint, index entry."""
     for bj in sorted(glob.glob(os.path.join(ROOT, "highrise", "buildings", "*", "building.json"))):
         d = os.path.dirname(bj); k = os.path.basename(d); vk = vkey("highrise", k)
+        if only is not None and vk not in only: continue
         mesh, p2d = os.path.join(d, f"{k}.mesh.json"), os.path.join(d, f"{k}.plan2d.json")
         if not (os.path.exists(mesh) and os.path.exists(p2d)): continue
         B = json.load(open(bj)); m = json.load(open(mesh)); m["meta"]["key"] = vk
@@ -158,7 +175,7 @@ def build_map(path):
 
 
 def prune():
-    """The bundle holds the meshes; drop the large regenerable FreeCAD files from the areas (IFC stays)."""
+    """The bundle holds the meshes; drop the large regenerable files from the areas (IFC stays)."""
     for pat in ("*.FCStd", "*.FCBak", "*.mesh.json"):
         for f in glob.glob(os.path.join(ROOT, "areas", "*", "deliver", "bim", pat)): os.remove(f)
     for f in glob.glob(os.path.join(ROOT, "areas", "*", "chk", "spec", "*.pkl")): os.remove(f)

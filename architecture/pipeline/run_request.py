@@ -5,18 +5,17 @@
     python run_request.py --regenerate <area> <building key> [--storeys 1|2] [--rooms '{"1": {"bedroom": 4}}'] [--style S] [--seed N] [--tries 3]
     python run_request.py --highrise <design id> [--storeys N] [--dwellings 2|4|6] [--gfa m2] [--bedrooms N] [--style S] [--seed N]
     python run_request.py --issue-body body.md [--issue N] --summary summary.md      (.github/workflows/generate-houses.yml)
-    add --open-in-freecad to any of them to open the result in a running FreeCAD (freecad_link.py, the MCP add-on)
-
-The house viewer runs these itself when it is served by `npm run app` (app/run-bridge.js: the Regenerate and Request
-generation buttons start this script on this computer and open the result in FreeCAD); a viewer opened anywhere else
-shows the command to copy.
-Requirements (README → Requirements): FreeCAD 1.0, the CGAL roof tools (roofgen/build.sh), numpy, scipy, shapely.
+The house viewer runs these itself when it is served by `npm run app` (app/run-bridge.js: the Regenerate, Edit
+house data and Request generation buttons start this script on this computer); a viewer opened anywhere else shows
+the command to copy.
+Requirements (README → Install): pip install -r architecture/requirements.txt, and the CGAL roof tools
+(roofgen/build.sh). Every result is an IFC4 file that FreeCAD, Blender (Bonsai) or any BIM tool opens.
 
 The issue comes from one of the two issue forms (.github/ISSUE_TEMPLATE/generate-area.yml, restyle-building.yml),
 which the house viewer pre-fills when someone picks a spot on its world map. Issue-form bodies are markdown:
 "### <field label>\\n\\n<value>". The runner:
   area     → the data set: a bundled one when the circle lies inside it, else a fresh OpenStreetMap fetch
-             (fetch_osm.py) → generate_area.py (plan, gate, FreeCAD model, blueprint, game export)
+             (fetch_osm.py) → generate_area.py (plan, gate, 3D/IFC model, blueprint, game export)
   restyle  → generate_area.py --restyle (same layout, another style template; Merrell 2010 Fig. 9)
 then rebuilds the viewer bundle (build_viewer.py) and writes a markdown summary for the issue comment.
 Nothing here asks an AI model anything: generation is the planned algorithm end to end.
@@ -68,46 +67,30 @@ def safe(s, pat=r"[^a-z_]"): return re.sub(pat, "", (s or "").lower())
 def require():
     """Stop early, with the fix, when a requirement is missing (README → Requirements)."""
     problems = []
-    try:
-        import FreeCAD  # noqa: F401  (conda-forge puts FreeCAD.so in $CONDA_PREFIX/lib)
-    except ImportError:
-        lib = os.path.join(os.environ.get("CONDA_PREFIX", sys.prefix), "lib")
-        sys.path.append(lib)
-        try:
-            import FreeCAD  # noqa: F401
-            os.environ["PYTHONPATH"] = os.pathsep.join(x for x in (lib, os.environ.get("PYTHONPATH")) if x)
-        except ImportError:
-            problems.append("FreeCAD 1.0 cannot be imported by this Python: micromamba create -f architecture/environment.yml")
+    if sys.platform == "emscripten": return      # in the browser: the page loaded everything (browser.py)
     for t in ("roofgen", "roofgen_exact"):
         if not os.access(os.path.join(HERE, "roofgen", t), os.X_OK):
             problems.append(f"the roof tool {t} is not built: bash architecture/pipeline/roofgen/build.sh")
-    for m in ("numpy", "scipy", "shapely"):
+    for m in ("numpy", "scipy", "shapely", "manifold3d", "matplotlib"):
         try: __import__(m)
-        except ImportError: problems.append(f"the Python package {m} is missing: micromamba create -f architecture/environment.yml")
+        except ImportError: problems.append(f"the Python package {m} is missing: pip install -r architecture/requirements.txt")
     if problems: sys.exit("Missing requirements (see README → Requirements):\n  - " + "\n  - ".join(problems))
 
 
 def vkey(aid, k):
     """The viewer's key for a building (build_viewer.vkey)."""
-    import re                                    # local: FreeCAD's start-up scripts clear names from __main__
+    import re
     return re.sub(r"[^A-Za-z0-9_]", "_", f"{aid}__{k}".replace("~", "__"))
 
 
 def house_files(area, key):
     import os
     d = os.path.join(ROOT, "areas", area, "deliver", "bim")
-    return [p for p in (os.path.join(d, f"{key}.FCStd"), os.path.join(d, f"{key}.ifc")) if os.path.exists(p)][:1]
+    return [p for p in (os.path.join(d, f"{key}.ifc"),) if os.path.exists(p)]
 
 
-def finish(result, open_in_freecad):
-    """Print the result line the viewer reads (RESULT {...}) and, if asked, open the model in a running FreeCAD."""
-    import json, os, sys
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    if open_in_freecad and result.get("files"):
-        import freecad_link
-        ok, msg = freecad_link.open_files(result["files"])
-        result["freecad"] = {"opened": ok, "message": msg}
-        print(("Opened in FreeCAD: " if ok else "Not opened in FreeCAD: ") + msg)
+def finish(result, _unused=None):
+    """Print the result line the viewer reads (RESULT {...})."""
     print("RESULT " + json.dumps(result), flush=True)
 
 
@@ -122,8 +105,8 @@ def main():
     ap.add_argument("--tries", type=int, default=3, help="layout seeds to try until one passes the gate (houses)")
     ap.add_argument("--highrise", metavar="ID"); ap.add_argument("--dwellings", type=int)
     ap.add_argument("--gfa", type=int); ap.add_argument("--bedrooms", type=int); ap.add_argument("--bathrooms", type=int)
+    ap.add_argument("--max", type=int, default=12, help="most houses an area request plans (the nearest)")
     ap.add_argument("--summary")
-    ap.add_argument("--open-in-freecad", action="store_true", help="open the result in a running FreeCAD (MCP add-on RPC server)")
     a = ap.parse_args()
     if a.regenerate or a.highrise:
         require()
@@ -143,11 +126,11 @@ def main():
             line = f"Generated high-rise **{nid}** from {a.highrise}."
             bd = os.path.join(ROOT, "highrise", "buildings", nid)
             result = {"key": vkey("highrise", nid),
-                      "files": [p for p in (os.path.join(bd, f"{nid}.FCStd"), os.path.join(bd, f"{nid}.ifc")) if os.path.exists(p)][:1]}
-        import subprocess as sp                 # FreeCAD's start-up scripts clear names from __main__
-        sp.run([PY, os.path.join(ROOT, "build_viewer.py")], check=True, cwd=ROOT)
+                      "files": [p for p in (os.path.join(bd, f"{nid}.ifc"),) if os.path.exists(p)]}
+        import subprocess as sp
+        if os.environ.get("NO_VIEWER") != "1": sp.run([PY, os.path.join(ROOT, "build_viewer.py")], check=True, cwd=ROOT)
         if a.summary: open(a.summary, "w").write(line + "\n")
-        print(line); finish(result, a.open_in_freecad); return
+        print(line); finish(result); return
     if a.issue_body: F = fields(open(a.issue_body).read())
     elif a.restyle: F = {"area": a.restyle[0], "building key": a.restyle[1], "new style": a.restyle[2]}
     elif a.lat is not None and a.lon is not None:
@@ -182,7 +165,7 @@ def main():
             data = os.path.join(ROOT, "data", aid)
             subprocess.run([PY, os.path.join(HERE, "fetch_osm.py"), "--lat", str(lat), "--lon", str(lon), "--radius", str(r), "--out", data], check=True)
         cmd = [PY, os.path.join(HERE, "generate_area.py"), "--lat", str(lat), "--lon", str(lon), "--blocks", str(blocks), "--style", style,
-               "--max", "12", "--id", aid, "--data", data]
+               "--max", str(max(1, min(12, a.max))), "--id", aid, "--data", data]
         if styles: cmd += ["--styles", json.dumps(styles)]
         subprocess.run(cmd, check=True, cwd=HERE)
         A = json.load(open(os.path.join(ROOT, "areas", aid, "area.json")))
@@ -191,13 +174,13 @@ def main():
                      f"{len(ok)} pass the design gate, {len(A['skipped'])} buildings skipped (not houses).")
         first = next((h for h in A["houses"] if h.get("gate") == "pass"), A["houses"][0] if A["houses"] else None)
         result = {"key": vkey(aid, first["key"]) if first else None, "files": house_files(aid, first["key"]) if first else [],
-                  "houses": len(A["houses"]), "passed": len(ok)}
+                  "houses": len(A["houses"]), "passed": len(ok), "keys": [vkey(aid, h["key"]) for h in A["houses"] if h.get("key")]}
         for h in A["houses"]:
             lines.append(f"- {h.get('address') or 'OSM ' + str(h['osm_id'])}: {h.get('style', '').replace('_', ' ')} {h.get('archetype', '').replace('_', ' ')}, gate {h.get('gate')}")
-    subprocess.run([PY, os.path.join(ROOT, "build_viewer.py")], check=True, cwd=ROOT)
+    if os.environ.get("NO_VIEWER") != "1": subprocess.run([PY, os.path.join(ROOT, "build_viewer.py")], check=True, cwd=ROOT)
     if a.summary: open(a.summary, "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))
-    finish(result, a.open_in_freecad)
+    finish(result)
 
 
 if __name__ == "__main__":

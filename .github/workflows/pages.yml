@@ -1,4 +1,4 @@
-# Publish the Place Builder app (with the house viewer at /houses/) to GitHub Pages on every push to main.
+# Publish the house viewer (app/, with the viewer at /houses/) to GitHub Pages on every push to main.
 name: Deploy the app to GitHub Pages
 on:
   push:

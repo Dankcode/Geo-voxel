@@ -10,7 +10,7 @@ daylight for the daylit rooms, and halls sized by the doors they serve and no wi
 
 This module turns one planner.Unit and its high-rise programme into the houses' site and programme, runs the houses'
 optimiser, and returns the rooms as rectangles in the unit frame (so compile_unit, the Chinese-code scorecard, walls,
-diagonal cuts, furniture, FreeCAD and the drawings work unchanged).
+diagonal cuts, furniture, the 3D model and the drawings work unchanged).
 """
 import math
 import os

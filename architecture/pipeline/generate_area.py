@@ -8,7 +8,7 @@
 1.5 blocks; the map tool offers 1–2. Houses are the buildings the theme inference calls a house (shotgun, cottage,
 bungalow, ranch, two-storey house, townhouse); others in the area are listed as skipped. Nearest first, at most --max.
 
-Each house: plan (test_br.py, the competition planner, one seed) → gate (spec_dir) → FreeCAD model, blueprint,
+Each house: plan (test_br.py, the competition planner, one seed) → gate (spec_dir) → 3D model (IFC4 + mesh), blueprint,
 spec (make_designs) → game export (export_game.py). Writes architecture/areas/<id>/area.json, the manifest the viewer reads.
 """
 import os as _os_p0; _HERE = _os_p0.path.dirname(_os_p0.path.abspath(__file__)); _ARCH_OUT = _os_p0.environ.get("ARCH_OUT", _os_p0.path.join(_HERE, "..", "out"))
@@ -93,14 +93,17 @@ def build(out, houses, skipped, meta, only=None):
     todo = [h for h in planned if only is None or h["key"] in only]
     # 2. gate (writes <out>/chk/spec/area-<key>.bp.pkl): stage just the plans being built
     stage = os.path.join(out, "_stage"); shutil.rmtree(stage, ignore_errors=True); os.makedirs(stage)
-    for h in todo: os.symlink(os.path.join(out, "plans", f"plan-{h['key']}.json"), os.path.join(stage, f"plan-{h['key']}.json"))
+    for h in todo:
+        src_, dst_ = os.path.join(out, "plans", f"plan-{h['key']}.json"), os.path.join(stage, f"plan-{h['key']}.json")
+        if sys.platform == "emscripten": shutil.copy(src_, dst_)          # the browser's file system: a copy
+        else: os.symlink(src_, dst_)
     subprocess.run([PY, "spec_dir.py", stage, os.path.join(out, "chk"), "area"], cwd=HERE, env=env,
                    stdout=open(os.path.join(out, "gate.log"), "a"), stderr=subprocess.STDOUT)
     gate = {}
     for line in open(os.path.join(out, "gate.log")):
         parts = line.strip().split(" ", 2)
         if len(parts) == 3 and parts[0].startswith("area-"): gate[parts[0][5:]] = parts[2]
-    # 3. models, blueprints, specs (FreeCAD)
+    # 3. models, blueprints, specs (kernel.py + ifcwrite.py)
     keys = [h["key"] for h in todo]
     if keys:
         subprocess.run([PY, "make_designs.py", os.path.join(out, "plans"), os.path.join(out, "deliver")] + keys, cwd=HERE, env=dict(env, RESUME="1"),

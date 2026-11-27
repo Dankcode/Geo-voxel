@@ -1,4 +1,4 @@
-"""Exterior elements as neutral primitives (shared by the FreeCAD and Blender builders): foundations, porch deck,
+"""Exterior elements as neutral primitives (shared by the bim.py and Blender builders): foundations, porch deck,
 posts / classical columns, rails, entry steps, cornices, brackets, buttresses, facade piers, Prairie band.
 
 Primitive forms (mm, plan frame):

@@ -1,10 +1,10 @@
-# Python packages for the building pipeline (architecture/pipeline, architecture/highrise).
-# FreeCAD 1.0 and CGAL >= 6.0 are not on PyPI: install everything at once with
-#   micromamba create -f architecture/environment.yml
-# or install FreeCAD 1.0 and CGAL/GMP/MPFR yourself and then: pip install -r architecture/requirements.txt
+# Python packages for the building pipeline (architecture/pipeline, architecture/highrise). All from PyPI:
+#   python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
+# The roof tool is the one compiled piece: bash architecture/pipeline/roofgen/build.sh (needs CGAL 6 headers,
+# GMP and MPFR — on a Mac: brew install cgal; on Debian/Ubuntu: apt install libcgal-dev libgmp-dev libmpfr-dev).
 numpy
 scipy
 shapely>=2
-ifcopenshell
-lark
+manifold3d>=3.0
 matplotlib
+# optional, only for the tests (they open the IFC files it writes): ifcopenshell

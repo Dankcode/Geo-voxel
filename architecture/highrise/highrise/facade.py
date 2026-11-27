@@ -34,7 +34,7 @@ Rules a facade must meet (checked by `check()`):
       balcony doors, glass railings and the ground-floor entrance hall.
 
 Geometry is returned as plain primitives (boxes in the plan frame: mm, x east, y south, z up from the storey's floor
-surface), so this module runs without FreeCAD; highrise.bim turns them into solids.
+surface), so this module is plain data; highrise.bim turns them into solids.
 """
 from highrise.walls import THICK, floor_walls
 

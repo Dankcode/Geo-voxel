@@ -5,7 +5,7 @@ Pipeline order (as in Merrell et al. 2010 §3: programme → schematic plan → 
     → BLUEPRINT (this module): walls with thickness, doors with swing and hinge (doorlogic.py), windows by facade
       rule (openings.py), stairs by stair space (stairs.py), roof plan (roofs.py), room areas and dimensions
     → gate: the checks below must pass
-    → interior (furniture) → 3D (FreeCAD BIM, Blender) → voxels
+    → interior (furniture) → 3D (bim.py: IFC4 + mesh; Blender) → voxels
 The blueprint is the single vector master; every later stage reads it and none of them changes the layout.
 """
 import os as _os_p0; _HERE = _os_p0.path.dirname(_os_p0.path.abspath(__file__)); _ARCH_OUT = _os_p0.environ.get("ARCH_OUT", _os_p0.path.join(_HERE, "..", "out"))

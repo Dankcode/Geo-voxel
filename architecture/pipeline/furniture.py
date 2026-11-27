@@ -1,10 +1,9 @@
-"""Our own furniture and fixture library, modelled procedurally in FreeCAD Part (no game assets).
+"""Our own furniture and fixture library, modelled procedurally with kernel.py (no game assets).
 
 Every item is built in a local frame: x along its back wall (0 … L), y away from the wall (0 … D), z up, units mm.
 `ITEMS[name] = (L, D, builder)`; builder() → [(shape, colour)]. Placement rules per room kind live in ROOM_ITEMS.
 """
-import Part
-from FreeCAD import Vector as V
+from kernel import Part, Vector as V
 
 WOOD, OAK, WHITE, LINEN, FABRIC, DARK, METAL, CERAMIC, GLASSC, GREEN, RED, BLUEF = "#8a6446", "#b48a5e", "#f2f0ea", "#e9e4d8", "#5f7a8a", "#2e3236", "#a7adb2", "#f7f7f4", "#bcd8e0", "#4f7a46", "#9b3b32", "#3f5a7a"
 

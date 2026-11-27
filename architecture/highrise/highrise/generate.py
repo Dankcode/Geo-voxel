@@ -97,7 +97,7 @@ def write_design(b, outdir):
 def one(design, storeys=None, dwellings=None, gfa=None, bedrooms=None, bathrooms=None, seed=None, style=None,
         outdir=None, restarts=12, iters=8000, log=print):
     """Regenerate one design with the counts set in the viewer (run_request.py --highrise): plan, check, model it in
-    FreeCAD (IFC4 + viewer mesh) and, with style, its facade variant. Returns the new building's id.
+    the 3D model (IFC4 + viewer mesh) and, with style, its facade variant. Returns the new building's id.
     design: an id from DESIGNS or of any building under buildings/ (a regenerated one too)."""
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     outdir = outdir or os.path.join(here, "samples")

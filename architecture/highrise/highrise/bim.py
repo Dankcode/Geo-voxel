@@ -1,27 +1,30 @@
-"""building.json -> FreeCAD BIM model of the whole high-rise: every storey, the ground floor, refuge floors, roof.
+"""building.json -> BIM model of the whole high-rise: every storey, the ground floor, refuge floors, roof.
 
-    freecadcmd / FreeCAD's python:  python -m highrise.bim <building.json> <out_dir> [--no-ifc] [--style=STYLE]
+    python -m highrise.bim <building.json> <out_dir> [--no-ifc] [--style=STYLE]
 
 STYLE is one of highrise.facade.STYLES (modern, neo_chinese, art_deco, public); a styled build gets the id
 <id>-<style>, adds the facade's cladding, pilasters, fins and roof crown, and writes its own building.json with
 the facade checks.
 
-Writes <id>.FCStd, <id>.ifc (IFC4: one IfcBuildingStorey per storey, elements typed IfcWall, IfcSlab, IfcWindow,
+Writes <id>.ifc (IFC4: one IfcBuildingStorey per storey, elements typed IfcWall, IfcSlab, IfcWindow,
 IfcDoor, IfcStair, IfcRailing, IfcColumn, IfcRoof) and <id>.mesh.json (coloured triangles for the house viewer, in
 the format architecture/pipeline/bim.py writes).
 
 Each kind of floor (ground, typical, refuge) is modelled once at z = 0 and placed at every storey of that kind:
 the typical floor repeats, so its walls, openings and stairs are identical on every level, as built.
-Frame: FreeCAD X = plan x (east), Y = -plan y (north), Z up; mm.
+Frame: model X = plan x (east), Y = -plan y (north), Z up; mm. Solids: pipeline/kernel.py; IFC: pipeline/ifcwrite.py.
 """
 import base64
 import json
 import os
 import sys
 
-import FreeCAD
-import Part
-from FreeCAD import Vector as V
+_PIPE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "pipeline")
+if _PIPE not in sys.path:
+    sys.path.insert(0, _PIPE)
+
+from kernel import Part, Vector as V
+from ifcwrite import IFCWriter
 
 from highrise import facade as FA
 from highrise.walls import THICK, floor_walls, diagonal_walls, diagonal_wall_ring
@@ -46,7 +49,7 @@ IFC = {"ext_wall": "Wall", "int_wall": "Wall", "core_wall": "Wall", "slab": "Sla
 
 
 def box(x0, y0, x1, y1, z0, z1):
-    """Plan rectangle (y south) -> solid in the FreeCAD frame (Y north)."""
+    """Plan rectangle (y south) -> solid in the model frame (Y north)."""
     x0, x1 = min(x0, x1), max(x0, x1)
     Y0, Y1 = -max(y0, y1), -min(y0, y1)
     if x1 - x0 < 1 or Y1 - Y0 < 1 or z1 - z0 < 1:
@@ -461,61 +464,32 @@ def roof_level(b):
 
 
 def to_ifc_and_mesh(b, floors, out_dir):
-    import Arch
+    """The IFC4 file: one storey per floor, one element per role per storey (and one for the furniture)."""
     key = b["id"]
-    doc = FreeCAD.newDocument(key.replace("-", "_"))
-    bld = Arch.makeBuilding([], name=key)
-    site = Arch.makeSite([bld], name="Site")
-    groups, n_obj = {}, 0
     H = b["requirements"]["storey_h"] * 1000
     off = b["requirements"]["ground_offset"] * 1000
-    storeys = []
+    zs = [off + k * H if label != "roof" else off + (len(floors) - 1) * H for k, (label, _F) in enumerate(floors)]
+    names = [f"Storey {k + 1}" if label != "roof" else "Roof" for k, (label, _F) in enumerate(floors)]
+    W = IFCWriter(b.get("name") or key, names, zs)
+    n_obj = 0
     for k, (label, F) in enumerate(floors):
-        z = off + k * H if label != "roof" else off + (len(floors) - 1) * H
-        lvl = Arch.makeFloor([], name=f"Storey {k + 1}" if label != "roof" else "Roof")
-        lvl.Placement.Base = V(0, 0, z)
-        bld.addObject(lvl)
         for role, shapes in F.parts.items():
             if not shapes:
                 continue
-            comp = Part.makeCompound(shapes)
-            comp.translate(V(0, 0, z))
-            obj = doc.addObject("Part::Feature", f"{role}_{k + 1}")
-            obj.Shape = comp
-            try:
-                c = Arch.makeComponent(obj, name=f"{role} {k + 1}")
-                c.IfcType = {"Wall": "Wall", "Slab": "Slab", "Window": "Window", "Door": "Door", "Stair": "Stair",
-                             "Railing": "Railing", "Column": "Column", "Roof": "Roof", "Ramp": "Ramp",
-                             "Furniture": "Furniture", "Covering": "Covering",
-                             "Transport Element": "Transport Element"}[IFC[role]]
-                lvl.addObject(c)
-            except Exception:
-                lvl.addObject(obj)
+            comp = Part.makeCompound(shapes).translate(V(0, 0, zs[k]))
+            W.add(comp, IFC.get(role, "BuildingElementProxy"), k, f"{role} {k + 1}", COL.get(role, "#cccccc"))
             n_obj += 1
         if F.furn:
-            comp = Part.makeCompound([sh for shapes in F.furn.values() for sh in shapes])
-            comp.translate(V(0, 0, z))
-            obj = doc.addObject("Part::Feature", f"furniture_{k + 1}")
-            obj.Shape = comp
-            try:
-                c = Arch.makeComponent(obj, name=f"furniture {k + 1}")
-                c.IfcType = "Furniture"
-                lvl.addObject(c)
-            except Exception:
-                lvl.addObject(obj)
+            for col, shapes in F.furn.items():
+                W.add(Part.makeCompound(shapes).translate(V(0, 0, zs[k])), "Furniture", k, f"furniture {k + 1}", col)
             n_obj += 1
-        storeys.append(lvl)
-    doc.recompute()
     stem = os.path.join(out_dir, key)
-    doc.saveAs(stem + ".FCStd")
     rep = {"objects": n_obj}
     try:
-        from importers import exportIFC
-        exportIFC.export([site, bld] + storeys, stem + ".ifc")
+        W.write(stem + ".ifc")
         rep["ifc_bytes"] = os.path.getsize(stem + ".ifc")
     except Exception as e:
         rep["ifc_error"] = repr(e)[:300]
-    FreeCAD.closeDocument(doc.Name)
     return rep
 
 
@@ -531,15 +505,12 @@ def mesh_json(b, floors, out_dir, meta_extra, palette=None):
         for role, shapes in groups:
             vs, fs, n = [], [], 0
             for sh in shapes:
-                try:
-                    v, f = sh.tessellate(25)
-                except Exception:
+                v, f = sh.mesh_arrays()
+                if not len(f):
                     continue
-                vs += [(p.x, p.y, p.z) for p in v]
-                fs += [(a + n, b_ + n, c + n) for a, b_, c in f]
-                n += len(v)
+                vs.append(v); fs.append(f + n); n += len(v)
             if fs:
-                out[role] = (np.array(vs, np.float64), np.array(fs, np.uint32))
+                out[role] = (np.vstack(vs), np.vstack(fs).astype(np.uint32))
         cache[id(F)] = out
     mesh, tris = [], 0
     nst = sum(1 for l, _ in floors if l != "roof")
@@ -552,7 +523,7 @@ def mesh_json(b, floors, out_dir, meta_extra, palette=None):
             p = np.empty_like(v)
             p[:, 0] = v[:, 0] / 1000
             p[:, 1] = (v[:, 2] + z) / 1000          # viewer: y up
-            p[:, 2] = -v[:, 1] / 1000               # viewer z = -FreeCAD Y = plan y (south)
+            p[:, 2] = -v[:, 1] / 1000               # viewer z = -model Y = plan y (south)
             mesh.append({"role": role, "storey": int(s), "color": colour,
                          "pos": base64.b64encode(p.astype(np.float32).tobytes()).decode(),
                          "idx": base64.b64encode(f.astype(np.uint32).tobytes()).decode()})
@@ -656,7 +627,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # FreeCAD's start-up scripts clear names from __main__ (json, base64, ...): run from a clean import of this module
-    import importlib
-    import sys as _sys
-    importlib.import_module("highrise.bim").main(_sys.argv)
+    main(sys.argv)

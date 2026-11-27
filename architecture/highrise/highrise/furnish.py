@@ -7,7 +7,7 @@ Metropolis. Each room gets its door clearances (the leaf width plus 150 mm eithe
 in front of a window whose sill is 900 mm). Room kinds come from viewer_export.KIND (LR living, DR dining, KT kitchen,
 BR/BRM bedroom, BA/BAM bathroom, EN foyer; BL balconies get a washer, a plant and a chair). Halls, the core and AC platforms stay empty.
 
-Coordinates: the FreeCAD frame in mm (x east, Y = -plan y), so a placed item drops straight into highrise.bim, as
+Coordinates: the model frame in mm (x east, Y = -plan y), so a placed item drops straight into highrise.bim, as
 pipeline/bim.py does for the houses. A floor kind is furnished once; every typical storey shows the same furniture,
 which is how a typical floor is built.
 """
@@ -39,7 +39,7 @@ BALCONY = [F2.A("washer", "wall", clear=dict(front=500), sub=["washer_single"]),
 
 
 def _fc(q):
-    """Plan rectangle (y south) -> shapely box in the FreeCAD frame (Y north)."""
+    """Plan rectangle (y south) -> shapely box in the model frame (Y north)."""
     x0, y0, x1, y1 = q
     return sbox(min(x0, x1), -max(y0, y1), max(x0, x1), -min(y0, y1))
 
@@ -162,7 +162,7 @@ def fill_required(R, ags, sel, items_table, door_pts, rnd):
 def furnish_floor(rooms, doors, windows, items_table, seed=""):
     """rooms: floor_plate['rooms'] ({'E.lr': {'type': 'LR', 'rects': [...]}, ...}); doors, windows: floor_plate's.
     items_table: name -> (L, D, ...) (pipeline/furniture.ITEMS, or spec.furniture_library()'s items).
-    Returns [dict(room, kind, name, x, y, ang, fp, b)] in the FreeCAD frame, mm, and a per-room report."""
+    Returns [dict(room, kind, name, x, y, ang, fp, b)] in the model frame, mm, and a per-room report."""
     walls = _walls(rooms)
     items, report = [], []
     for rid, rm in rooms.items():

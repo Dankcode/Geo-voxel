@@ -1,7 +1,7 @@
 """Bay windows: the angled window walls of Merrell et al. 2010's figures (Fig. 1, 7, 12: living rooms with a three-sided
 bay). The paper's layout is rectilinear and the bays come with the style, so they are added here after the doors and
 windows are placed (openings.all_openings), deterministically, so the blueprint, the furniture, the scorecard and the
-FreeCAD model all see the same bay.
+3D model all see the same bay.
 
 A bay sits on one exterior wall run of a ground-floor living or dining room:
   span    W  = min(3000, clear run − 800) mm, W ≥ 2400, centred on the run's clear part, no door on the run
@@ -102,7 +102,7 @@ def window_segments(g, wins):
 
 def elements(g, o, z0, walls_col, trim_col, roof_col):
     """Generic solids for one bay (mm): prisms {ring, z0, h, role, colour}; the roof as a 3-face hip
-    {"t": "hip", "eave": [4 pts], "ridge": [2 pts], "z_eave", "z_ridge"} (FreeCAD builds it; the mesh spec caps it)."""
+    {"t": "hip", "eave": [4 pts], "ridge": [2 pts], "z_eave", "z_ridge"} (bim.py builds it; the mesh spec caps it)."""
     E = []
     def prism(poly, za, zb, role, col):
         for p in (poly.geoms if hasattr(poly, "geoms") else [poly]):

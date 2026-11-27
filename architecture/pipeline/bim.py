@@ -1,5 +1,5 @@
-"""Plan → FreeCAD BIM model: walls with real openings, windows and doors, slabs, foundations, porches, stairs, roofs,
-trim, furniture. Exports .FCStd, .ifc and a coloured mesh (for the web viewer).
+"""Plan → BIM model: walls with real openings, windows and doors, slabs, foundations, porches, stairs, roofs,
+trim, furniture. Exports .ifc (IFC4) and a coloured mesh (for the web viewer). Solids: kernel.py; IFC: ifcwrite.py.
 
 Frame: X = u (along the street front), Y = v (front → back), Z up; mm. Lattice cell (x, y) covers
 [x·c, (x+1)·c] × [y·c, (y+1)·c].
@@ -9,8 +9,9 @@ import json, math, sys, os, base64, struct
 import os as _os_env
 import numpy as np
 sys.path.insert(0, _HERE)
-import FreeCAD, Part, Arch
-from FreeCAD import Vector as V
+from kernel import Rotation, Placement
+from kernel import Part, Vector as V
+from ifcwrite import IFCWriter
 from shapely.geometry import box as sbox, Polygon, MultiPolygon, LineString
 from shapely.ops import unary_union
 from styles import style_for, column_dims
@@ -25,39 +26,20 @@ SLAB = 200
 
 
 class Model:
+    """Everything one building is made of: (role, storey, ifc class, colour, shape) for the mesh, and the elements
+    that go into the IFC file (arch=True)."""
     def __init__(self, name):
-        self.doc = FreeCAD.newDocument(name)
+        self.name = name
         self.parts = []          # (role, storey, ifc, colour, shape) for the mesh export
-        self.mats = {}
-        self.levels = []
-
-    def material(self, colour, name):
-        if colour not in self.mats:
-            m = Arch.makeMaterial(name); m.Color = tuple(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)) + (0.0,)
-            self.mats[colour] = m
-        return self.mats[colour]
+        self.elements = []       # (shape, ifc, storey, label, colour) for the IFC export
+        self.levels = []         # (name, elevation mm)
 
     def add(self, shape, role, storey, colour, ifc="BuildingElementProxy", label=None, arch=True, matname=None):
         if shape is None or shape.isNull() or shape.Volume < 1: return None
         self.parts.append((role, storey, ifc, colour, shape))
         if not arch: return None
-        base = self.doc.addObject("Part::Feature", (label or role) + "_base"); base.Shape = shape
-        if ifc == "Wall": o = Arch.makeWall(base)
-        elif ifc in ("Slab", "Column", "Beam", "Footing", "Railing", "Stair", "Roof", "Covering"):
-            o = Arch.makeStructure(base); o.IfcType = {"Slab": "Slab", "Column": "Column", "Beam": "Beam", "Footing": "Footing", "Railing": "Railing", "Stair": "Stair", "Roof": "Roof", "Covering": "Covering"}[ifc]
-        elif ifc in ("Window", "Door"):
-            o = Arch.makeStructure(base); o.IfcType = ifc        # makeWindow needs the GUI; a typed component exports as IfcWindow / IfcDoor
-        elif ifc == "Furniture":
-            o = Arch.makeEquipment(base)
-            try: o.IfcType = "Furniture"
-            except Exception: pass
-        else:
-            o = Arch.makeComponent(base) if hasattr(Arch, "makeComponent") else Arch.makeStructure(base)
-        o.Label = label or role
-        try: o.Material = self.material(colour, matname or role)
-        except Exception: pass
-        if self.levels and storey is not None and storey < len(self.levels): self.levels[storey].addObject(o)
-        return o
+        self.elements.append((shape, ifc, storey, label or role, colour))
+        return shape
 
 
 def cells_poly(mask, c):
@@ -226,10 +208,8 @@ def build(plan, out_dir):
     Hs = st["storey"] * 1000; R0 = st["raise_"] * 1000; te = st["ext"] * 1000; ti = st["int_"] * 1000
     zf = lambda s: R0 + s * Hs
     M = Model(f"b{plan['id']}")
-    site = Arch.makeSite([], name="Site"); bld = Arch.makeBuilding([], name=plan.get("name") or f"OSM {plan['id']}")
-    site.addObject(bld)
-    for s in range(S):
-        lv = Arch.makeFloor([], name=f"Level {s + 1}"); lv.Placement.Base = V(0, 0, zf(s)); bld.addObject(lv); M.levels.append(lv)
+    M.name = plan.get("name") or f"OSM {plan['id']}"
+    for s in range(S): M.levels.append((f"Level {s + 1}", zf(s)))
     mask = np.array(plan["site"]["mask"], bool) if labels else None
     party = np.array(plan["site"]["party"], bool) if labels else None
     room_of = lambda lab: rooms[lab - 1] if lab > 0 else None
@@ -460,7 +440,6 @@ def build(plan, out_dir):
                 col = "#3a3a3a" if role in ("rail", "banister") else "#b48a5e"
                 M.add(Part.makeBox(bx1 - bx0, by1 - by0, bz1 - bz0, V(bx0, by0, bz0)), "rail" if role in ("rail", "banister") else "stair", s + (1 if role == "banister" else 0), col,
                       "Railing" if role in ("rail", "banister") else "Stair", {"step": "Stair flight", "landing": "Landing", "rail": "Balustrade", "banister": "Banister"}[role], arch=True)
-        M.doc.recompute()     # audit fix (2026-10-30): typed Arch components, so the stair exports as IfcStair / IfcRailing
 
     # ---------------------------------------------------------------- porch posts, rails, steps
     pm = porch_masks[0]
@@ -556,8 +535,8 @@ def half_timber(face_pts, normal, st, M, s, step=600, t=40, w=150):
         L = max(1.0, float(np.linalg.norm(d))) if ub - ua > 1 else w
         # an axis-aligned box in the face frame, then placed
         shp = Part.makeBox(max(1.0, ub - ua), 2 * t, max(1.0, zb - za), V(0, -t, 0))
-        rot = FreeCAD.Rotation(V(1, 0, 0), V(*horiz))
-        shp.Placement = FreeCAD.Placement(V(*(A + np.array([0, 0, za]))), rot)
+        rot = Rotation(V(1, 0, 0), V(*horiz))
+        shp.Placement = Placement(V(*(A + np.array([0, 0, za]))), rot)
         return shp
     for u in np.arange(u0 + step / 2, u1, step): boards.append(board(u - w / 2, u + w / 2, zmin, zmax))
     zm = zmin + min(1300, (zmax - zmin) * 0.45)
@@ -739,34 +718,30 @@ def poses(free, placed, Lw, Dw, mode, seed=0):
 
 
 def finish(M, plan, out_dir, report):
-    M.doc.recompute()
     os.makedirs(out_dir, exist_ok=True)
     stem = f"{out_dir}/{plan['key']}"
-    M.doc.saveAs(stem + ".FCStd")
     try:
-        from importers import exportIFC
-        objs = [o for o in M.doc.Objects if hasattr(o, "IfcType") or o.TypeId == "App::FeaturePython"]
-        exportIFC.export([o for o in M.doc.Objects if o.Name.startswith("Site")], stem + ".ifc")
+        W = IFCWriter(M.name, [n for n, _ in M.levels], [z for _, z in M.levels])
+        for shape, ifc, s, label, colour in M.elements:
+            W.add(shape, ifc, s, label, colour)
+        W.write(stem + ".ifc")
         report["ifc"] = os.path.getsize(stem + ".ifc")
     except Exception as e:
         report["ifc_error"] = repr(e)[:300]
     # coloured mesh for the viewer: one buffer per (role, storey, colour)
     groups = {}
     for role, s, ifc, col, sh in M.parts:
-        try:
-            v, f = sh.tessellate(25)
-        except Exception:
-            continue
-        if not f: continue
+        v, f = sh.mesh_arrays()
+        if not len(f): continue
         g = groups.setdefault((role, s, col), {"v": [], "f": [], "n": 0})
-        g["v"] += [c for p in v for c in (p.x / 1000, p.z / 1000, -p.y / 1000)]
-        g["f"] += [i + g["n"] for t in f for i in t]
+        g["v"].append(np.column_stack([v[:, 0], v[:, 2], -v[:, 1]]) / 1000)
+        g["f"].append(f + g["n"])
         g["n"] += len(v)
     mesh = []
     for (role, s, col), g in groups.items():
-        mesh.append({"role": role, "storey": s, "color": col, "pos": base64.b64encode(np.array(g["v"], np.float32).tobytes()).decode(),
-                     "idx": base64.b64encode(np.array(g["f"], np.uint32).tobytes()).decode()})
-    report["triangles"] = sum(len(g["f"]) // 3 for g in groups.values())
+        mesh.append({"role": role, "storey": s, "color": col, "pos": base64.b64encode(np.vstack(g["v"]).astype(np.float32).tobytes()).decode(),
+                     "idx": base64.b64encode(np.vstack(g["f"]).astype(np.uint32).tobytes()).decode()})
+    report["triangles"] = sum(sum(len(x) for x in g["f"]) for g in groups.values())
     meta = {k: plan[k] for k in ("id", "key", "name", "theme", "metrics", "front", "context", "cell", "cost", "terms") if k in plan}
     meta["program_log"] = plan["program"]["log"] if plan.get("program") else []
     meta["rooms"] = report.get("rooms", [])
@@ -775,7 +750,6 @@ def finish(M, plan, out_dir, report):
     meta["storey_h"] = st["storey"]; meta["raise"] = st["raise_"]
     meta["labels"] = plan.get("labels"); meta["room_kinds"] = [r["kind"] for r in plan["program"]["rooms"]] if plan.get("program") else []
     json.dump({"meta": meta, "mesh": mesh}, open(stem + ".mesh.json", "w"))
-    FreeCAD.closeDocument(M.doc.Name)
     return report
 
 

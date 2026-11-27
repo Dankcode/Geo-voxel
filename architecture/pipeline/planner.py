@@ -217,11 +217,16 @@ def person_narrow(L, lab, I, site):
     Y0, Y1, X0, X1 = max(0, y0 - pad), min(L.shape[0], y1 + pad + 1), max(0, x0 - pad), min(L.shape[1], x1 + pad + 1)
     sub = L[Y0:Y1, X0:X1]; mm = sub == lab
     outside = sub <= 0
+    wet = I.get("kind") in PERSON_WET
+    # 2026-11-27: the annealer re-evaluates every room after each move, but a move changes one or two rooms; the
+    # answer depends only on this window of the lattice, so it is remembered (same result, ~3× faster planning)
+    key = (mm.tobytes(), outside.tobytes(), mm.shape, Y0 == 0, Y1 == L.shape[0], X0 == 0, X1 == L.shape[1], wet, site["cell"])
+    hit = _PN.get(key)
+    if hit is not None: return hit
     ext = np.zeros_like(mm)
     ext[1:, :] |= outside[:-1, :]; ext[:-1, :] |= outside[1:, :]; ext[:, 1:] |= outside[:, :-1]; ext[:, :-1] |= outside[:, 1:]
     # cells at the lattice border are outside walls too
     ext[0, :] |= Y0 == 0; ext[-1, :] |= Y1 == L.shape[0]; ext[:, 0] |= X0 == 0; ext[:, -1] |= X1 == L.shape[1]
-    wet = I.get("kind") in PERSON_WET
     core = mm if wet else mm & ~ext          # wet rooms: 3 cells is 840 mm even against an outside wall, enough for 762
     k = int(math.ceil(((0.762 if wet else 0.914) + 0.12) / site["cell"] - 1e-9))
     st = np.ones((k, k), bool)
@@ -230,7 +235,11 @@ def person_narrow(L, lab, I, site):
     # k×k person can stand (the erosion) must form one 4-connected piece; each extra piece costs like 6 narrow cells.
     er = ndimage.binary_erosion(np.pad(core, k), st)
     pieces = ndimage.label(er)[1]
-    return int((core & ~op).sum()) + 6 * max(0, pieces - 1)
+    v = int((core & ~op).sum()) + 6 * max(0, pieces - 1)
+    if len(_PN) > 300000: _PN.clear()
+    _PN[key] = v
+    return v
+_PN = {}
 
 
 def neighbour(L, k, fill=-1):
@@ -241,10 +250,15 @@ def neighbour(L, k, fill=-1):
 
 
 _NB = {}
+_NCOMP, _CLEAR = {}, {}
+_CUR = [None]                  # (L, its out-neighbour stack) while evaluate() works on one storey: L does not change there
 def edge_counts(L, room, site, which):
     """Cell edges of `room` in edge mask `which` (H×W×4) that lead out of the built area."""
     m = L == room
     if not m.any(): return 0
+    cur = _CUR[0]
+    if cur is not None and cur[0] is L:
+        return int((m[..., None] & cur[1] & which).sum())
     key = id(L)
     nbs = _NB.get(key)
     if nbs is None or nbs[0] is not L or nbs[2] != L.tobytes().__hash__():
@@ -300,6 +314,7 @@ def evaluate(labels, prog, sites, want_detail=False):
     rooms = prog["rooms"]
     for s, L in enumerate(labels):
         site = sites[s]
+        _CUR[0] = (L, np.stack([neighbour(L, k) <= 0 for k in range(4)], -1))
         ids = [r["id"] for r in rooms if r["storey"] == s]
         cell2 = site["cell"] ** 2
         runs = pair_runs(L)
@@ -315,7 +330,12 @@ def evaluate(labels, prog, sites, want_detail=False):
             bw, bh = x1 - x0 + 1, y1 - y0 + 1
             crop = m[y0:y1 + 1, x0:x1 + 1]
             if n < bw * bh:
-                _, ncomp = ndimage.label(crop)
+                kc = (crop.tobytes(), crop.shape)          # 2026-11-27: remembered per room shape (same result, faster)
+                ncomp = _NCOMP.get(kc)
+                if ncomp is None:
+                    ncomp = ndimage.label(crop)[1]
+                    if len(_NCOMP) > 300000: _NCOMP.clear()
+                    _NCOMP[kc] = ncomp
                 if ncomp > 1: T["v"] += 1
             info[rid] = dict(n=n, bw=bw, bh=bh, area=n * cell2, mask=m, crop=crop, y1=y1)
         # accessibility: every program edge needs a straight shared wall long enough for its door / opening
@@ -511,8 +531,16 @@ def evaluate(labels, prog, sites, want_detail=False):
             if R["kind"] in CLEAR_W and info.get(rid) is not None:
                 k_ = int(math.ceil((CLEAR_W[R["kind"]] + 0.15) / site["cell"] - 1e-9))   # + wall thickness
                 cr = info[rid]["crop"]
-                if cr.shape[0] < k_ or cr.shape[1] < k_ or not ndimage.binary_erosion(cr, np.ones((k_, k_), bool), border_value=0).any():
+                if cr.shape[0] < k_ or cr.shape[1] < k_:
                     T["d"] += 3.0
+                else:
+                    kc = (cr.tobytes(), cr.shape, k_)
+                    fits = _CLEAR.get(kc)
+                    if fits is None:
+                        fits = bool(ndimage.binary_erosion(cr, np.ones((k_, k_), bool), border_value=0).any())
+                        if len(_CLEAR) > 300000: _CLEAR.clear()
+                        _CLEAR[kc] = fits
+                    if not fits: T["d"] += 3.0
         # 2026-11-02: hall width. A hall is a corridor (Merrell §5.2 exempts it from convexity, not from size): cells more
         # than max_width/2 from its edge count, except the 1.2 m landing in front of a stair
         for rid in ids:
@@ -525,6 +553,7 @@ def evaluate(labels, prog, sites, want_detail=False):
                 if stm.any(): fat &= ~ndimage.binary_dilation(stm, iterations=max(1, int(round(1.2 / site["cell"]))))
                 T["d"] += 2.0 * fat.sum() * site["cell"] ** 2
         detail.append(info)
+        _CUR[0] = None
     # 2026-11-02 (IRC R311.7.6, ours): the flight's foot and head face rooms that reach them, in one of its two climbing
     # directions (stairs.choose_rev picks it for the build)
     if STAIR_ACCESS and len(labels) > 1:

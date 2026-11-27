@@ -1,0 +1,21 @@
+{
+ "styles": {
+  "my_craftsman": {
+   "based_on": "craftsman",
+   "name": "My craftsman",
+   "walls": "#5d7f94",
+   "trim": "#f3ead8",
+   "roofc": "#7a3b2b",
+   "roof": "hip",
+   "pitch": 40,
+   "window.w": 1.3
+  },
+  "cape_cod": {
+   "shutters": "#7a2e2e"
+  }
+ },
+ "rooms": {
+  "bedroom": 15,
+  "living": 24
+ }
+}

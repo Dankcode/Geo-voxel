@@ -1,12 +1,12 @@
-# Using Geo-voxel in your project
+# Using the Map Interior Generator in your project
 
-Geo-voxel produces open files, so most projects never need to run its code. Pick the row that matches what you are
+The generator produces open files, so most projects never need to run its code. Pick the row that matches what you are
 building, then read its section.
 
 | You are building | Take | Start at |
 |---|---|---|
 | A game or simulation with real places and enterable buildings | `building-export@1` JSON per building, plus a mesh (IFC → glTF) | [§1](#1-games-and-simulations-the-building-export) |
-| A voxel game or a voxel art scene | `.vox`, `.glb` and `map.json` of a whole street | [§2](#2-voxel-maps-of-whole-streets) |
+| A voxel game | the building export, voxelised by your converter (voxel-tactics has one) | [§2](#2-voxel-maps) |
 | A BIM, digital-twin or city model | IFC4 per building, with typed walls, doors, windows, slabs, stairs and roofs | [§3](#3-bim-and-digital-twins-ifc4) |
 | Houses for your own place, on your own machine | the Python pipeline | [§4](#4-generating-your-own-area) |
 | Research on layout generation, or your own planner | the cost, the gate and the score | [§5](#5-porting-the-method) |
@@ -87,31 +87,10 @@ the Bonsai add-on. `furniture_pending` lists empty rooms, so your own furnishing
 garages are the norm in many US suburbs, so keep those as built; the field exists for games that want every garage on
 the street.
 
-## 2. Voxel maps of whole streets
+## 2. Voxel maps
 
-The Place Builder (`npm run app`) and the JavaScript library turn any place into a voxel map at 0.9 m per cell: real
-outlines, straightened streets, terrain, trees, signs and furnished rooms.
-
-```js
-import { fetchPlace, decodePNG, generate, toVoxBytes } from 'geo-voxels';
-
-const source = await fetchPlace({ lat: 30.4466, lon: -91.1891, widthM: 160, depthM: 160 },
-    { decodeTile: bytes => decodePNG(bytes, inflate) });     // inflate: zlib.inflateSync or DecompressionStream
-const map = generate({ generator: 'place', geo: source, seed: 1, params: { straighten: 'grid', coverRepair: false } });
-map.grid;              // width × depth × height, one byte per voxel (x east, y south, z up), with .palette
-map.layers.buildings;  // outlines, storeys, doors, windows, stairs, rooms
-map.layers.rooms;      // [{ id, buildingId, storey, kind, cells: [[x, y]], floorZ }]
-map.layers.signs;      // shop fascias, street names, house numbers, traffic signs
-toVoxBytes(map.grid);  // MagicaVoxel .vox (Blender, Godot, Unity and Unreal importers exist)
-```
-
-The app also exports `.glb`, `map.json`, `grid.json` and `source.json` (the fetched data, to rebuild offline).
-
-**Pick your cell size knowingly.** At 0.9 m a typical room loses about 40% of its floor area to one-cell walls; at
-0.3 m about 10% (see [FINDINGS.md §8](FINDINGS.md#8-finding-design-in-vectors-voxelise-last)). The voxel map's
-interiors currently come from a simpler row planner; the planned houses of §1 will replace it
-([PLAN-geo-voxel-02](plans/PLAN-geo-voxel-02.md), phase C). For accurate interiors today, voxelise the building
-export at your own resolution.
+The voxel map builder (Place Builder, `engine/`, `src/`) left this repository on 2026-11-27: voxel-tactics converts
+the building exports and IFC files from here into its own maps. The last version that had it is commit `a36cd10`.
 
 ## 3. BIM and digital twins: IFC4
 
@@ -129,25 +108,22 @@ Things to know before you rely on them:
 
 ## 4. Generating your own area
 
-**Without a command line.** In the house viewer's world map, go to a place, set a radius of 1–2 blocks, choose a style
-and press **Request generation**. That opens a pre-filled GitHub issue on this repository; the owner's workflow
-generates the houses and publishes them. To run requests yourself, fork the repository and turn on Issues, Actions
-and Pages (Settings → Pages → Source: GitHub Actions) in the fork. The workflow
-(`.github/workflows/generate-houses.yml`) then runs for you as the owner of your fork, and the viewer it publishes
-sends its requests to your fork (`build_viewer.py` reads `GITHUB_REPOSITORY`).
+**Without a command line.** Start the viewer with `npm run app` (README → Install). In **Map generator**, go to a
+place, set a radius of 1–2 blocks, choose a style and press **Request generation**; it runs on your computer and the
+houses appear in the list when it is done.
 
-**On your machine** (Linux or macOS):
+**From the command line** (Linux, macOS or Windows with WSL):
 
 ```sh
-micromamba create -f architecture/environment.yml && micromamba activate houses   # Python 3.11, FreeCAD 1.0, CGAL 6
-bash architecture/pipeline/roofgen/build.sh
+python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
+bash architecture/pipeline/roofgen/build.sh      # the roof tool; needs CGAL 6 (brew install cgal)
 python architecture/pipeline/generate_area.py --lat 30.4425 --lon -91.1659 --blocks 1.5 --max 12 --id my-area
 python architecture/build_viewer.py      # then: npm run app → http://localhost:5180/houses/
 ```
 
 `generate_area.py` fetches OpenStreetMap for the place (`fetch_osm.py`), keeps the houses (shotgun, cottage,
 bungalow, ranch, two-storey house, townhouse) and lists the rest as skipped with a reason, plans the nearest `--max`,
-gates them, builds FreeCAD and IFC models and writes the game exports to `architecture/areas/my-area/`.
+gates them, builds the IFC4 models and writes the game exports to `architecture/areas/my-area/`.
 `--restyle <area-dir> <key> <style>` rebuilds one building in another style on the same plan.
 
 **Your own footprints** (not from OpenStreetMap) are not a stable entry point yet. The planner's internal functions
@@ -167,7 +143,7 @@ To build your own planner on these results, port in this order. Each step is tes
 4. **Person width** — the lattice proxy in the cost, the disc test in the gate ([§4](FINDINGS.md#4-finding-adjacency-is-not-access--a-person-width-rule)).
 5. **Gate and restart** — accept a restart only when the full gate passes on built walls ([§10](FINDINGS.md#10-finding-an-independent-checker-finds-what-self-checks-miss)).
 6. **Compile** — doors near corners, swings, windows, stairs, roofs ([§9](FINDINGS.md#9-doors-windows-stairs-and-roofs-the-6-details-that-matter)).
-7. **Voxelise last**, at a cell size chosen from [§8](FINDINGS.md#8-finding-design-in-vectors-voxelise-last).
+7. **Voxelise last** (if at all), at a cell size chosen from [§8](FINDINGS.md#8-finding-design-in-vectors-voxelise-last).
 
 The competition set (five houses × five seeds) and the scorecard are in `architecture/pipeline/compete.py` and
 `score.py`; reporting your planner's numbers on the same set makes results comparable.

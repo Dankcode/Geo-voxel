@@ -2,14 +2,13 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import runBridge from './run-bridge.js';
 
-// The app imports the library (../src) and the town engine (../engine) directly; examples/ are served as-is.
-// runBridge: the house viewer's Regenerate / Request generation buttons run run_request.py on this computer and open
-// the result in FreeCAD (app/run-bridge.js); only `npm run app` has it, a static copy of the viewer shows the command.
+// The house viewer is a static bundle in app/public/houses/ (architecture/build_viewer.py writes it). `npm run app`
+// serves it with the run bridge (app/run-bridge.js): its Regenerate, Edit house data and Request generation buttons run
+// the Python pipeline on this computer. `npm run app:build` copies it to dist-app/ for GitHub Pages.
 export default defineConfig({
     root: fileURLToPath(new URL('.', import.meta.url)),
     base: './',
-    server: { port: 5180, host: 'localhost', fs: { allow: ['..'] } },
+    server: { port: 5180, host: 'localhost', open: '/houses/' },
     plugins: [runBridge()],
-    worker: { format: 'es' },
     build: { outDir: '../dist-app', emptyOutDir: true, target: 'es2022' }
 });

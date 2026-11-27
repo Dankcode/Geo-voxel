@@ -1,21 +1,20 @@
-// Run bridge (2026-11-12): lets the house viewer start a generation request on this computer when it is served by
-// `npm run app`, instead of showing a command to copy. The viewer posts the request (the same fields its Regenerate
-// and Request generation panels collect); this plugin checks every field, builds the run_request.py argument list
-// itself (no shell) and runs it with the Python that has FreeCAD, one request at a time, with --open-in-freecad so the
-// model opens in a running FreeCAD when its MCP add-on's RPC server is on (architecture/pipeline/freecad_link.py).
+// Run bridge (2026-11-12; house data 2026-11-27): lets the house viewer run the generator on this computer when it is
+// served by `npm run app`, instead of showing a command to copy. The viewer posts a request (the fields its Regenerate,
+// Edit house data and Request generation panels collect); this plugin checks every field, builds the run_request.py
+// argument list itself (no shell) and runs it with the pipeline's Python, one request at a time.
 //
-//   GET  /api/run/status   → { ok, token, python, freecad: { rpc }, job }   (same-origin only)
-//   POST /api/run          → { id }   body: a request; header X-Run-Token from status
+//   GET  /api/run/status   → { ok, token, python, job }   (same-origin only)
+//   POST /api/run          → { id }   body: { request }; header X-Run-Token from status
 //   GET  /api/run/job      → { id, state: running|done|failed, log, result }
+//   GET  /api/data         → the house-data editor's data (housedata.py --dump): fields, styles, room sizes, your file
+//   POST /api/data         → save your house data (housedata.py --save checks and clamps every value); X-Run-Token
 //
-// Python: GEO_VOXEL_PYTHON if set, else $CONDA_PREFIX/bin/python (an activated environment), else
-// `micromamba run -n houses python` (architecture/environment.yml), else python3.
-// Only this computer can reach it (Vite listens on localhost); a request from another site is refused: it cannot read
-// the token, and the Origin must be this server's.
+// Python: GEO_VOXEL_PYTHON if set, else .venv/bin/python in the repository, else $VIRTUAL_ENV / $CONDA_PREFIX, else
+// python3. Only this computer can reach it (Vite listens on localhost); a request from another site is refused: it
+// cannot read the token, and the Origin must be this server's.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
 import { join, resolve } from 'node:path';
 
 const STYLE = /^[a-z_]{1,40}$/, ID = /^[A-Za-z0-9_\-]{1,80}$/, KEY = /^[A-Za-z0-9_\-~.]{1,120}$/, ROOMS_KEYS = /^(\d|garage)$/;
@@ -64,29 +63,35 @@ export function argsFor(req) {
     return a;
 }
 
-function findPython() {
+function findPython(repo) {
     if (process.env.GEO_VOXEL_PYTHON) return { cmd: process.env.GEO_VOXEL_PYTHON, pre: [], label: process.env.GEO_VOXEL_PYTHON };
-    const cp = process.env.CONDA_PREFIX && join(process.env.CONDA_PREFIX, 'bin', 'python');
-    if (cp && existsSync(cp)) return { cmd: cp, pre: [], label: cp };
-    if (spawnSync('micromamba', ['--version'], { stdio: 'ignore' }).status === 0)
-        return { cmd: 'micromamba', pre: ['run', '-n', 'houses', 'python'], label: 'micromamba run -n houses python' };
-    return { cmd: 'python3', pre: [], label: 'python3' };
+    const bin = process.platform === 'win32' ? join('Scripts', 'python.exe') : join('bin', 'python');
+    for (const d of [join(repo, '.venv'), process.env.VIRTUAL_ENV, process.env.CONDA_PREFIX]) {
+        const p = d && join(d, bin);
+        if (p && existsSync(p)) return { cmd: p, pre: [], label: p };
+    }
+    return { cmd: process.platform === 'win32' ? 'python' : 'python3', pre: [], label: 'python3' };
 }
 
-function freecadPing(timeout = 800) {
-    const body = '<?xml version="1.0"?><methodCall><methodName>ping</methodName><params/></methodCall>';
-    return new Promise(res => {
-        const r = httpRequest({ host: process.env.FREECAD_RPC_HOST || 'localhost', port: +(process.env.FREECAD_RPC_PORT || 9875), path: '/RPC2',
-            method: 'POST', headers: { 'Content-Type': 'text/xml', 'Content-Length': Buffer.byteLength(body) }, timeout },
-            resp => { let t = ''; resp.on('data', d => { t += d; }); resp.on('end', () => res(/<boolean>1<\/boolean>/.test(t))); });
-        r.on('error', () => res(false)); r.on('timeout', () => { r.destroy(); res(false); });
-        r.end(body);
+/** Run a short Python step (housedata.py) and return its stdout as JSON. */
+function runJson(py, argv, input, cwd) {
+    return new Promise((res, rej) => {
+        const p = spawn(py.cmd, [...py.pre, ...argv], { cwd, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
+        let out = '', err = '';
+        p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
+        p.on('error', rej);
+        p.on('close', code => {
+            if (code !== 0) return rej(new Error((err || out).trim().split('\n').slice(-3).join(' ') || `exit ${code}`));
+            try { res(JSON.parse(out.trim().split('\n').pop())); } catch (e) { rej(new Error('bad output: ' + out.slice(0, 200))); }
+        });
+        if (input != null) p.stdin.end(input); else p.stdin.end();
     });
 }
 
 export default function runBridge() {
     const repo = resolve(new URL('..', import.meta.url).pathname);
     const script = join(repo, 'architecture', 'pipeline', 'run_request.py');
+    const dataScript = join(repo, 'architecture', 'pipeline', 'housedata.py');
     const token = randomBytes(18).toString('hex');
     let py = null, job = null, seq = 0;
     const send = (res, code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); };
@@ -102,12 +107,30 @@ export default function runBridge() {
         configureServer(server) {
             server.middlewares.use(async (req, res, next) => {
                 const url = (req.url || '').split('?')[0];
-                if (!url.startsWith('/api/run')) return next();
+                if (url === '/houses' || url === '/houses/') {   // the viewer's page (a folder index Vite would not serve)
+                    req.url = '/houses/index.html' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+                    return next();
+                }
+                if (!url.startsWith('/api/run') && url !== '/api/data') return next();
                 if (!sameOrigin(req)) return send(res, 403, { error: 'other origin' });
                 try {
                     if (req.method === 'GET' && url === '/api/run/status') {
-                        py ??= findPython();
-                        return send(res, 200, { ok: true, token, python: py.label, freecad: { rpc: await freecadPing() }, job: jobView() });
+                        py ??= findPython(repo);
+                        return send(res, 200, { ok: true, token, python: py.label, job: jobView() });
+                    }
+                    if (url === '/api/data') {
+                        py ??= findPython(repo);
+                        if (req.method === 'GET') return send(res, 200, await runJson(py, [dataScript, '--dump', '-'], null, repo));
+                        if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST' });
+                        if (req.headers['x-run-token'] !== token) return send(res, 403, { error: 'bad token' });
+                        if (!/application\/json/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' });
+                        if (job?.state === 'running') return send(res, 409, { error: 'a request is running; save when it is done' });
+                        let raw = '';
+                        for await (const c of req) { raw += c; if (raw.length > 50000) return send(res, 413, { error: 'too large' }); }
+                        JSON.parse(raw);                     // reject non-JSON here; housedata.py checks every value
+                        const r = await runJson(py, [dataScript, '--save', '-'], raw, repo);
+                        server.config.logger.info(`[run bridge] saved house data → ${r.saved}`);
+                        return send(res, 200, r);
                     }
                     if (req.method === 'GET' && url === '/api/run/job') return send(res, 200, jobView() || { state: 'none' });
                     if (req.method === 'POST' && url === '/api/run') {
@@ -118,8 +141,7 @@ export default function runBridge() {
                         for await (const c of req) { raw += c; if (raw.length > 20000) return send(res, 413, { error: 'too large' }); }
                         const body = JSON.parse(raw);
                         const args = argsFor(body.request || {});
-                        if (body.openInFreecad !== false) args.push('--open-in-freecad');
-                        py ??= findPython();
+                        py ??= findPython(repo);
                         const argv = [...py.pre, script, ...args];
                         job = { id: ++seq, state: 'running', log: '', result: null, args, started: Date.now(), ended: null };
                         const me = job;

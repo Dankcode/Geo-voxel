@@ -87,6 +87,9 @@ NEW_STYLES = {
                     window=dict(w=1.6, h=2.0, sill=0.4, spacing=2.6, kind="casement"), shutters=None, porch=dict(posts="steel", rail=True), cladding="board_batten", trimset=[], facade="picturesque", knee_wall=0.6),
 }
 STYLES.update(NEW_STYLES)
+BUILTIN = __import__("copy").deepcopy(STYLES)       # as shipped; your changes (housedata.py) go on top
+import housedata as _HD
+_HD.apply_styles(STYLES)
 
 # roof programme for the original grammars (roof key → roofs.PROGRAMMES)
 ROOF_PROGRAM = {"side_gable": "side_gable", "front_gable": "front_gable", "hip": "hip", "flat": "flat", "steep_gable": "cross_gable",

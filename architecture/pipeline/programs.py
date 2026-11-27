@@ -14,6 +14,9 @@ BASE = dict(living=20, dining=12, kitchen=12, bedroom=12, master=15, bathroom=5.
             foyer=6, hall=None, corridor=None, stair=None, sales=None, storage=14, office=11, meeting=16, open_office=None,
             lobby=18, nave=None, narthex=14, chancel=26, sacristy=10, classroom=62, library=70, staff=18, wc_block=16, unit=None,
             dining_room=None, kitchen_pro=20, stockroom=None, loading=None, warehouse=None, bay=19, chamber=90, gallery_room=60)
+BUILTIN_BASE = dict(BASE)                            # as shipped; your room sizes (housedata.py) go on top
+import housedata as _HD
+_HD.apply_rooms(BASE)
 
 FLAGS = {
     "living": dict(daylight=1), "dining": dict(daylight=1), "kitchen": dict(daylight=1, wet=1), "bedroom": dict(daylight=1, private=1),

@@ -4,7 +4,7 @@ Geo-voxel's generator for Chinese high-rise apartment buildings. It works from 1
 data and the Chinese building codes, using the Merrell et al. (2010) method adapted to high-rise floors. For
 each building it plans the dwelling, sizes the core from the storey count, stacks the floors (pilotis ground floor,
 typical floors, refuge floors above 100 m, roof), checks winter sunlight against the next row of blocks, scores the
-result on a 1–10 card (8 = pass), and builds the whole building in FreeCAD (IFC4) and for the house viewer.
+result on a 1–10 card (8 = pass), and builds the whole building as IFC4 and for the house viewer.
 
 `AUDIT.md` covers how these buildings work and every problem found and fixed in the 2026-11-05 audit.
 
@@ -13,8 +13,8 @@ cd architecture/highrise
 python test_highrise.py                       # tracing, codes, refuge floors, sunlight, gate (pure Python)
 python -m highrise.analyze reference          # statistics from the traced plans
 python -m highrise.generate samples           # 5 buildings: drawings, building.json, scores (about 4 min)
-# 3D, in the FreeCAD environment (architecture/environment.yml):
-python -m highrise.bim samples/hr24-140/building.json buildings/hr24-140          # .FCStd, .ifc, .mesh.json, .plan2d.json
+# 3D (pip install -r ../requirements.txt):
+python -m highrise.bim samples/hr24-140/building.json buildings/hr24-140          # .ifc, .mesh.json, .plan2d.json
 python -m highrise.bim samples/hr10-120/building.json buildings/hr10-120 --no-ifc
 python -m highrise.bim buildings/hr24-140/building.json buildings/hr24-140-art-deco --no-ifc --style=art_deco
 python -m highrise.preview buildings/hr24-140/hr24-140.mesh.json view.png [--cut 5]
@@ -38,7 +38,7 @@ python ../build_viewer.py                     # adds buildings/* to the house vi
 | Walls | `walls.py` | walls from room boundaries (exterior, core, party, interior) for drawings, 3D and viewer |
 | Drawings | `render.py` | typical floor, ground floor, roof (SVG/PNG) |
 | Exterior styles | `facade.py` | four facades on the same plan (below), checked against fire, glass and sunlight rules |
-| 3D | `bim.py`, `viewer_export.py`, `preview.py` | FreeCAD model of every storey with its furniture (IfcFurniture), IFC4, viewer mesh and blueprints with furniture outlines, shaded previews |
+| 3D | `bim.py`, `viewer_export.py`, `preview.py` | 3D model of every storey with its furniture (IfcFurniture), IFC4, viewer mesh and blueprints with furniture outlines, shaded previews |
 
 ## Results
 
@@ -104,7 +104,7 @@ stay rectangles in `rects`; a cut is stored as triangles in `add` (the room that
 
 The planner counts a room nobody can walk through, after cuts, as a hard failure (`planner.cost`, C_a); `compile`
 applies the cuts and keeps doors off the cut wall; the gate's G5 runs the door-to-door check on the finished plan.
-Walls (`walls.diagonal_walls`), the SVG drawings, the viewer's blueprints, furniture and the FreeCAD model all draw the
+Walls (`walls.diagonal_walls`), the SVG drawings, the viewer's blueprints, furniture and the 3D model all draw the
 45° walls.
 
 ## Flats per floor and regenerating (2026-11-06)
@@ -184,7 +184,7 @@ Any building can be generated again with other counts, from the viewer's **Regen
 python architecture/pipeline/run_request.py --highrise hr24-140 --storeys 24 --dwellings 4 --gfa 110 --bedrooms 3 --style modern
 ```
 
-This writes `samples/<id>/` and `buildings/<id>/` (FreeCAD, IFC4, viewer mesh, blueprint), adds the facade variant
+This writes `samples/<id>/` and `buildings/<id>/` (IFC4, viewer mesh, blueprint), adds the facade variant
 when `--style` is given, and rebuilds the viewer. `--bedrooms` and `--bathrooms` replace the counts the programme
 would sample from the flat size.
 

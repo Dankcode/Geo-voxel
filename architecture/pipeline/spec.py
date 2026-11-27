@@ -1,8 +1,8 @@
-"""Neutral build specification of one building, made from the blueprint, for builders other than FreeCAD (Blender).
+"""Neutral build specification of one building, made from the blueprint, for other builders (Blender, game engines).
 
 Everything comes from the shared modules — blueprint (openings, door logic, stairs, roofs), layout (furniture),
-exterior (porch, foundations, trim) — so FreeCAD and Blender model the same design with their own kernels:
-FreeCAD as B-rep solids with Boolean openings and IFC classes, Blender as polygon meshes with modifiers and
+exterior (porch, foundations, trim) — so bim.py and Blender model the same design with their own kernels:
+bim.py as solids with Boolean openings and IFC classes, Blender as polygon meshes with modifiers and
 node materials. Units in the spec: metres (Blender's), z up, x along the street, y front → back, so the
 street faces −y in both tools (the plan frame: x along the street, y front → back).
 """
@@ -17,7 +17,7 @@ sys.path.insert(0, _HERE)
 
 # ------------------------------------------------------------------------------------------------ furniture library
 def furniture_library():
-    """Run furniture.py's builders against a recording stand-in for FreeCAD's Part module."""
+    """Run furniture.py's builders against a recording stand-in for kernel.Part."""
     class Sh:
         def __init__(self, d): self.d = d
         def translated(self, v): d = dict(self.d); d["off"] = tuple(np.add(d.get("off", (0, 0, 0)), v)); return Sh(d)
@@ -27,9 +27,9 @@ def furniture_library():
     P.makeBox = lambda dx, dy, dz, pos=(0, 0, 0): Sh(dict(t="box", p=tuple(pos), s=(dx, dy, dz)))
     P.makeCylinder = lambda r, h, pos=(0, 0, 0), dirn=(0, 0, 1): Sh(dict(t="cyl", p=tuple(pos), r=r, h=h, dir=tuple(dirn)))
     P.makeSphere = lambda r, pos=(0, 0, 0): Sh(dict(t="sph", p=tuple(pos), r=r))
-    FC = types.ModuleType("FreeCAD"); FC.Vector = lambda *a: tuple(float(x) for x in a)
-    saved = {k: sys.modules.get(k) for k in ("Part", "FreeCAD", "furniture")}
-    sys.modules["Part"], sys.modules["FreeCAD"] = P, FC
+    K = types.ModuleType("kernel"); K.Part = P; K.Vector = lambda *a: tuple(float(x) for x in a)
+    saved = {k: sys.modules.get(k) for k in ("kernel", "furniture")}
+    sys.modules["kernel"] = K
     sys.modules.pop("furniture", None)
     import furniture as FUR
     lib = {}

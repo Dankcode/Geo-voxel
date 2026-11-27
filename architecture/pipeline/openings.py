@@ -1,4 +1,4 @@
-"""Walls, doors and windows from a plan, in plain Python (no FreeCAD), shared by the FreeCAD and Blender builders.
+"""Walls, doors and windows from a plan, in plain Python, shared by the bim.py and Blender builders.
 
 Frame and units as in bim.py: X = u along the street front, Y = v front → back, mm; cell (x, y) covers
 [x·c, (x+1)·c] × [y·c, (y+1)·c]. A wall spec is one straight run of boundary between two labels.

@@ -122,7 +122,7 @@ def _stair_steps(core, H, risers):
 
 
 def plan2d(b, furniture=()):
-    """furniture: highrise.furnish items of the typical floor (FreeCAD frame, mm), drawn as outlines on its sheets."""
+    """furniture: highrise.furnish items of the typical floor (model frame, mm), drawn as outlines on its sheets."""
     fp, core = b["floor_plate"], b["core"]
     H = b["requirements"]["storey_h"] * 1000
     steps = _stair_steps(core, H, b["requirements"]["risers_per_storey"])

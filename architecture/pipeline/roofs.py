@@ -13,7 +13,7 @@ mansard, gambrel, Dutch-gable and clipped-gable roofs from one algorithm (cf. Ke
 
 All coordinates are in mm in the plan frame (x along the street, y front → back, z up).
 """
-import math, os, subprocess
+import math, os, subprocess, sys
 import numpy as np
 from shapely.geometry import Point
 from shapely.geometry import Polygon, MultiPolygon
@@ -45,9 +45,16 @@ def skeleton(rings, angles, hmax=None, tool=None):
     for ring, ang in zip(rings, angles):
         lines.append(str(len(ring)))
         lines += [f"{x:.4f} {y:.4f} {a:.6f}" for (x, y), a in zip(ring, ang)]
-    p = subprocess.run([tool or ROOFGEN_EXACT], input="\n".join(lines) + "\n", capture_output=True, text=True, timeout=60)
-    if p.returncode != 0: raise RuntimeError("roofgen: " + p.stderr.strip()[:200])
-    tok = p.stdout.split("\n"); i = 0
+    text = "\n".join(lines) + "\n"
+    if sys.platform == "emscripten":         # in the browser: the same CGAL code, built to WebAssembly (roofgen.wasm)
+        from js import ROOFGEN as _RG
+        out = str(_RG.roofgen(text, (tool or ROOFGEN_EXACT) == ROOFGEN_EXACT))
+        if out.startswith("ERROR"): raise RuntimeError("roofgen: " + out[:200])
+    else:
+        p = subprocess.run([tool or ROOFGEN_EXACT], input=text, capture_output=True, text=True, timeout=60)
+        if p.returncode != 0: raise RuntimeError("roofgen: " + p.stderr.strip()[:200])
+        out = p.stdout
+    tok = out.split("\n"); i = 0
     nv = int(tok[i].split()[1]); i += 1
     V = np.array([[float(t) for t in tok[i + k].split()] for k in range(nv)]); i += nv
     nf = int(tok[i].split()[1]); i += 1

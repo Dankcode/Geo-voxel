@@ -7,3 +7,7 @@ architecture/pipeline/roofgen/roofgen_exact
 # publishes lives in architecture/ (pipeline, data, generated areas) and app/public/houses/ (the viewer).
 out/
 .DS_Store
+__pycache__/
+*.pyc
+# the browser generator's download (architecture/build_browser.py): rebuilt by npm run app:build
+app/public/houses/gen/
