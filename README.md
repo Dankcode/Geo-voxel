@@ -30,7 +30,7 @@ data**: the generator itself runs inside the page.
 | What | Size | Why |
 |---|---|---|
 | Python for the web ([Pyodide](https://pyodide.org)) with numpy, scipy and shapely | about 37 MB | the generator is written in Python |
-| the generator, the solid modeller and the roof tool (WebAssembly) | about 4 MB | planning, modelling, roofs |
+| the generator (Python) and the solid modeller (WebAssembly) | about 3 MB | planning, modelling, roofs |
 
 Your browser keeps it, so later runs start in a few seconds. Nothing is installed and nothing is sent anywhere: the
 houses are planned on your own computer, inside the tab.
@@ -58,25 +58,19 @@ deletes them; clearing the site's data in your browser settings does too.
 
 ![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
 
-Generation in the browser follows the same algorithm and checks as on a computer. In rare near-degenerate roofs the
-WebAssembly roof tool picks a slightly different (also valid) roof than the native one.
+Generation in the browser runs the same Python code and checks as on a computer, so it gives the same houses.
 
 ## Install
 
 Optional: the browser does everything. Install it to generate about twice as fast, to plan areas of up to 12 houses,
-or to change the code. You need **Python 3.10+**, **Node.js 20+** and a C++ compiler with **CGAL 6** (for the roof tool). Everything else
-comes from pip and npm.
+or to change the code. You need **Python 3.10+** and **Node.js 20+**; everything else comes from pip and npm. Nothing
+is compiled.
 
 ```sh
 git clone https://github.com/Dankcode/Geo-voxel && cd Geo-voxel
 
 python3 -m venv .venv && source .venv/bin/activate      # Windows: use WSL
 pip install -r architecture/requirements.txt
-
-# the roof tool (one small C++ program)
-brew install cgal                                       # macOS (Xcode command-line tools too: xcode-select --install)
-# sudo apt install g++ libcgal-dev libgmp-dev libmpfr-dev   # Debian / Ubuntu (libcgal-dev 6.0 or newer)
-bash architecture/pipeline/roofgen/build.sh
 
 npm install
 npm run app                                             # opens http://localhost:5180/houses/
@@ -243,15 +237,13 @@ Generated interiors are plausible and code-checked, not surveys of the real buil
 | Problem | Fix |
 |---|---|
 | The buttons show a command instead of running | This copy of the viewer has no browser generator (`gen/` was not built: `npm run app:build`). Run the command in the repository folder, or start `npm run app`. |
-| The first browser run stops at step 1 or 2 | The download was blocked or cut off (a firewall, or no connection to the site). Reload and try again; on a slow connection the 41 MB can take a few minutes. |
+| The first browser run stops at step 1 or 2 | The download was blocked or cut off (a firewall, or no connection to the site). Reload and try again; on a slow connection the 40 MB can take a few minutes. |
 | A browser run is slow | Expected for planning (about 10 minutes per layout). Keep the tab in front: some browsers slow background tabs. For speed, use the install. |
-| `Missing requirements … roofgen is not built` | Install CGAL (above) and run `bash architecture/pipeline/roofgen/build.sh`. |
 | `Missing requirements … the Python package … is missing` | `npm run app` found the wrong Python: activate `.venv` first or set `GEO_VOXEL_PYTHON`. |
 | A request runs for a long time | Planning and checking take a few minutes per house; the progress box shows the log. Only one request runs at a time. |
 | My style change does not show | Changes apply to houses you generate, restyle or regenerate after saving; press **Save and restyle this house**. |
 
 ## Data and licence
 
-Code: MIT ([LICENSE](LICENSE)). Map data © OpenStreetMap contributors (ODbL); see [DATA.md](DATA.md). The roof tool links
-CGAL's straight skeleton (GPL-3.0), so `roofgen` and its WebAssembly build `roofgen.wasm` are GPL-3.0 (their source
-is `architecture/pipeline/roofgen/`). Pyodide (MPL-2.0) and manifold3d (Apache-2.0) are downloaded separately.
+Code: MIT ([LICENSE](LICENSE)). Map data © OpenStreetMap contributors (ODbL); see [DATA.md](DATA.md). Pyodide
+(MPL-2.0) and manifold3d (Apache-2.0) are downloaded separately.

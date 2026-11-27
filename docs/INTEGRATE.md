@@ -116,7 +116,6 @@ houses appear in the list when it is done.
 
 ```sh
 python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
-bash architecture/pipeline/roofgen/build.sh      # the roof tool; needs CGAL 6 (brew install cgal)
 python architecture/pipeline/generate_area.py --lat 30.4425 --lon -91.1659 --blocks 1.5 --max 12 --id my-area
 python architecture/build_viewer.py      # then: npm run app → http://localhost:5180/houses/
 ```

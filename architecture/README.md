@@ -3,7 +3,7 @@
 Pick a spot anywhere in the world. For each house within 1–2 blocks of it, this pipeline does five things:
 - plans every room with the layout optimisation of Merrell, Schkufza & Koltun (2010);
 - furnishes the rooms (Germer & Schwarz 2009; Merrell et al. 2011);
-- builds the house as a 3D model (IFC4), with real walls, stock-size doors and windows, stairs and straight-skeleton roofs;
+- builds the house as a 3D model (IFC4), with real walls, stock-size doors and windows, stairs and hipped, gabled, gambrel and mansard roofs;
 - checks it against a design gate built from building-code rules;
 - exports it for a game, including every door's facing and the garage's bearing against the street.
 
@@ -23,9 +23,8 @@ browse and export everything, and shows the command to run for anything new.
 |---|---|
 | `pipeline/` | The Python pipeline. The entry points are `run_request.py` (one request from the viewer), `generate_area.py` (an area or a restyle), `fetch_osm.py` (OpenStreetMap for any place) and `export_game.py`. `kernel.py` is the solid modeller (manifold3d) and `ifcwrite.py` the IFC4 writer (plain Python). |
 | `pipeline/browser.py`, `pipeline/m3js.py` | Run the pipeline inside a web page (Pyodide): in-process stand-ins for subprocess and urllib, and manifold3d's API on its WebAssembly build. `build_browser.py` packs everything into `app/public/houses/gen/`. |
-| `pipeline/roofgen/wasm/` | The roof tool built to WebAssembly (`build-wasm.sh`), for the browser. |
 | `pipeline/housedata.py` | Reads your house data (`data/house-data.json`): style and room-size changes on top of `styles.py` and `programs.py`. |
-| `pipeline/roofgen/` | The roof tool: a CGAL 6 weighted straight skeleton, built with `build.sh`. |
+| `pipeline/roofs.py` | The roofs, in plain Python: every face drains outward to its own eave, never onto an upper storey. |
 | `pipeline/furnmcp/` | The furniture-editing MCP server. It is off by default. |
 | `data/` | The bundled OpenStreetMap extracts (south Baton Rouge; fetched places are added as `data/area-…`), and your `house-data.json` once you save one (`house-data.example.json` shows the format). |
 | `areas/<id>/` | Each generated area: `area.json` (the manifest), `plans/` (room plans), `exports/` (game exports), `deliver/` (IFC models, blueprints, specs, gate reports) and `chk/` (gate specs). |
@@ -36,7 +35,6 @@ browse and export everything, and shows the command to run for anything new.
 From the command line:
 ```sh
 python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
-bash architecture/pipeline/roofgen/build.sh   # needs CGAL 6: brew install cgal / apt install libcgal-dev
 python architecture/pipeline/generate_area.py --lat 30.4425 --lon -91.1659 --blocks 1.5 --id my-area
 python architecture/build_viewer.py   # then: npm run app → http://localhost:5180/houses/
 ```

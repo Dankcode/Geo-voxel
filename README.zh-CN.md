@@ -32,7 +32,7 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 | 内容 | 大小 | 用途 |
 |---|---|---|
 | 网页版 Python（[Pyodide](https://pyodide.org)）以及 numpy、scipy、shapely | 约 37 MB | 生成器是用 Python 写的 |
-| 生成器本身、实体建模器和屋顶工具（WebAssembly） | 约 4 MB | 规划、建模、屋顶 |
+| 生成器本身（Python）和实体建模器（WebAssembly） | 约 3 MB | 规划、建模、屋顶 |
 
 浏览器会缓存这些文件，之后几秒钟就能启动。不需要安装任何东西，也不会上传任何数据：房子是在你自己的电脑上、
 在这个标签页里规划出来的。
@@ -63,13 +63,12 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 
 ![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
 
-浏览器里的生成和本机用的是同一套算法和检查。极少数接近退化的屋顶，WebAssembly 版屋顶工具会选出一个略有不同
-（同样合规）的屋顶。
+浏览器里跑的是和本机同一份 Python 代码和检查，生成的房子也一样。
 
 ## 安装
 
-可选：浏览器已经能完成所有操作。安装后生成速度约快一倍，生成区域最多 12 栋，也方便修改代码。需要 **Python 3.10 以上**、**Node.js 20 以上**，以及能编译 C++ 的环境和 **CGAL 6**（只有屋顶工具要用）。
-其他依赖都通过 pip 和 npm 安装。
+可选：浏览器已经能完成所有操作。安装后生成速度约快一倍，生成区域最多 12 栋，也方便修改代码。需要 **Python 3.10 以上**和 **Node.js 20 以上**，
+其他依赖都通过 pip 和 npm 安装，不用编译任何东西。
 
 ```sh
 git clone https://github.com/Dankcode/Geo-voxel && cd Geo-voxel
@@ -77,11 +76,6 @@ git clone https://github.com/Dankcode/Geo-voxel && cd Geo-voxel
 python3 -m venv .venv && source .venv/bin/activate      # Windows 请用 WSL
 pip install -r architecture/requirements.txt
 # 国内可加镜像：pip install -r architecture/requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
-
-# 屋顶工具（一个很小的 C++ 程序）
-brew install cgal                                       # macOS（还需要 xcode-select --install）
-# sudo apt install g++ libcgal-dev libgmp-dev libmpfr-dev   # Debian / Ubuntu（libcgal-dev 需 6.0 或更新）
-bash architecture/pipeline/roofgen/build.sh
 
 npm install                                             # 国内可加 --registry=https://registry.npmmirror.com
 npm run app                                             # 打开 http://localhost:5180/houses/
@@ -235,9 +229,8 @@ AI 编程助手（Claude Code、Codex、Cursor 等）也可以替你执行这些
 | 问题 | 解决办法 |
 |---|---|
 | 按钮显示一条命令，而不是直接运行 | 这个查看器副本没有打包浏览器生成器（没有运行 `npm run app:build`）。在仓库目录里运行那条命令，或者改用 `npm run app`。 |
-| 浏览器第一次运行停在第 1 或第 2 步 | 下载被拦截或中断（防火墙、网络断开）。刷新后重试；网速慢时 41 MB 可能要几分钟。 |
+| 浏览器第一次运行停在第 1 或第 2 步 | 下载被拦截或中断（防火墙、网络断开）。刷新后重试；网速慢时 40 MB 可能要几分钟。 |
 | 浏览器里运行很慢 | 规划房间本来就慢（每个方案约 10 分钟）。请把标签页放在前台，有些浏览器会降低后台标签页的速度。想更快就在本机安装。 |
-| 提示 `Missing requirements … roofgen is not built` | 按上面的步骤装好 CGAL，再运行 `bash architecture/pipeline/roofgen/build.sh`。 |
 | 提示 `the Python package … is missing` | `npm run app` 用错了 Python：先激活 `.venv`，或设置 `GEO_VOXEL_PYTHON`。 |
 | 生成要很久 | 每栋房子的规划和检查要几分钟，进度框里能看到日志。同一时间只运行一个请求。 |
 | 改了风格却没变化 | 修改只对保存之后生成、换风格或重新生成的房子生效；点 **Save and restyle this house**。 |
@@ -245,5 +238,4 @@ AI 编程助手（Claude Code、Codex、Cursor 等）也可以替你执行这些
 ## 数据与许可
 
 代码：MIT（[LICENSE](LICENSE)）。地图数据 © OpenStreetMap 贡献者（ODbL），详见 [DATA.md](DATA.md)。
-屋顶工具链接了 CGAL 的直骨架算法（GPL-3.0），因此 `roofgen` 及其 WebAssembly 版 `roofgen.wasm` 采用 GPL-3.0
-（源码在 `architecture/pipeline/roofgen/`）。Pyodide（MPL-2.0）和 manifold3d（Apache-2.0）另行下载。
+Pyodide（MPL-2.0）和 manifold3d（Apache-2.0）另行下载。

@@ -1,14 +1,13 @@
 """Pack the generator for the browser (2026-11-27): app/public/houses/gen/ — what the page downloads to generate
 buildings without installing anything (assets/gen-worker.js runs it in Pyodide).
 
-    python architecture/build_browser.py            # the pipeline zip, the WebAssembly tools, a manifest
+    python architecture/build_browser.py            # the pipeline zip, the solid modeller, a manifest
     python architecture/build_browser.py --vendor   # also copy Python (Pyodide) and its packages next to them, so
                                                     # the page needs no CDN (the GitHub Pages workflow does this)
 
 Writes (gitignored; rebuilt by `npm run app:build` and the Pages workflow):
   gen/pipeline.zip       architecture/pipeline/*.py, the high-rise package, the bundled map data, every area's plans
                          and manifests, the high-rise designs (no meshes, no IFC: the viewer bundle has those)
-  gen/wasm/              roofgen.mjs + roofgen.wasm (CGAL straight skeleton, pipeline/roofgen/build-wasm.sh)
   gen/manifold/          manifold.js + manifold.wasm (npm manifold-3d)
   gen/pyodide/           with --vendor: Pyodide and numpy, scipy, shapely and their dependencies
   gen/manifest.json      versions, where Python comes from, and the download size the page shows before it starts
@@ -83,10 +82,7 @@ def main():
     vendor = "--vendor" in sys.argv
     os.makedirs(OUT, exist_ok=True)
     n = pack_pipeline(os.path.join(OUT, "pipeline.zip"))
-    wasm = os.path.join(ROOT, "pipeline", "roofgen", "wasm")
-    os.makedirs(os.path.join(OUT, "wasm"), exist_ok=True)
-    for f in ("roofgen.mjs", "roofgen.wasm"):
-        shutil.copy(os.path.join(wasm, f), os.path.join(OUT, "wasm", f))
+    shutil.rmtree(os.path.join(OUT, "wasm"), ignore_errors=True)        # the old CGAL roof tool: no longer used
     mf = os.path.join(REPO, "node_modules", "manifold-3d")
     if not os.path.isdir(mf):
         sys.exit("node_modules/manifold-3d is missing: run npm install first")
@@ -94,7 +90,7 @@ def main():
     for f in ("manifold.js", "manifold.wasm"):
         shutil.copy(os.path.join(mf, f), os.path.join(OUT, "manifold", f))
     pkgs = vendor_pyodide(os.path.join(OUT, "pyodide")) if vendor else None
-    own = glob.glob(os.path.join(OUT, "*.zip")) + glob.glob(os.path.join(OUT, "wasm", "*")) + glob.glob(os.path.join(OUT, "manifold", "*"))
+    own = glob.glob(os.path.join(OUT, "*.zip")) + glob.glob(os.path.join(OUT, "manifold", "*"))
     py_bytes = size(glob.glob(os.path.join(OUT, "pyodide", "*"))) if vendor else 22_000_000   # CDN: about this much
     man = dict(pyodide=PYODIDE, pyodide_url="gen/pyodide/" if vendor else CDN, packages=PACKAGES,
                bytes=dict(python=py_bytes, generator=size(own)), files=n)

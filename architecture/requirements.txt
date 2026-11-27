@@ -1,7 +1,6 @@
 # Python packages for the building pipeline (architecture/pipeline, architecture/highrise). All from PyPI:
 #   python3 -m venv .venv && source .venv/bin/activate && pip install -r architecture/requirements.txt
-# The roof tool is the one compiled piece: bash architecture/pipeline/roofgen/build.sh (needs CGAL 6 headers,
-# GMP and MPFR — on a Mac: brew install cgal; on Debian/Ubuntu: apt install libcgal-dev libgmp-dev libmpfr-dev).
+# Nothing is compiled: the roofs are plain Python (pipeline/roofs.py).
 numpy
 scipy
 shapely>=2

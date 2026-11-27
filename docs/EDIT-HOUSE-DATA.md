@@ -7,7 +7,7 @@ windows, materials, and a target area for each kind of room. This guide shows ho
 them, and apply them to a house, step by step.
 
 It works in the published viewer (<https://dankcode.github.io/Geo-voxel/houses/>), with nothing to install: the
-generator runs in the page, and the first run downloads it once (about 41 MB, [README → Use it in your browser](../README.md#use-it-in-your-browser)).
+generator runs in the page, and the first run downloads it once (about 40 MB, [README → Use it in your browser](../README.md#use-it-in-your-browser)).
 It works the same with the viewer on your computer (`npm run app`), only faster. [Where your changes are kept](#where-your-changes-are-kept)
 explains the difference.
 

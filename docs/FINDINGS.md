@@ -244,9 +244,12 @@ narrow only sideways, never along the direction of travel; the earlier all-round
 foot. Before these rules, 13 of 15 flights were blocked by a wall at one end; after, 1 of 15, in a design the gate
 rejects.
 
-**Roofs.** Hipped roofs come from a weighted straight skeleton (CGAL 6), 5–30 ms per roof. Inexact kernels produced a
-515,000 km spike on one civic building and left 70 m² of a church unroofed, so we use the exact kernel and validate
-every skeleton for coverage and height, with fallbacks. Rectilinear jogs in an outline make "fluted" roofs; removing
+**Roofs.** Hipped roofs first came from a weighted straight skeleton (CGAL 6), 5–30 ms per roof. Inexact kernels
+produced a 515,000 km spike on one civic building and left 70 m² of a church unroofed, so we used the exact kernel and
+validated every skeleton for coverage and height, with fallbacks. Since 2026-11-27 the roofs are plain Python
+(`roofs.py`): the roof is the lower envelope of the eaves' planes, which on a rectilinear outline is the same surface
+as the straight skeleton, and no compiled tool is needed. Lower roofs against an upper storey treat that wall as a
+gable, so no face of a lower roof drains toward the storey above (a water-flow test checks every face). Rectilinear jogs in an outline make "fluted" roofs; removing
 jogs shorter than the roof can resolve cut one main roof from 18 faces to 9. Lower roofs that meet an upper wall stop
 150 mm below the upper sills.
 

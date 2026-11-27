@@ -1,7 +1,7 @@
 // The generator in the browser (2026-11-27): a module Web Worker that runs architecture/pipeline in Pyodide.
 //
 // First run: downloads Python (Pyodide) with numpy, scipy and shapely, the solid modeller (manifold-3d WebAssembly),
-// the roof tool (CGAL compiled to WebAssembly) and gen/pipeline.zip; the browser caches them for the next time.
+// and gen/pipeline.zip; the browser caches them for the next time.
 // Each run: writes the files earlier runs made (areas, plans, IFC) and your house data over the unpacked pipeline,
 // runs browser.run(argv) (architecture/pipeline/browser.py), and posts back the viewer files of the new buildings and
 // every pipeline file the run changed, for the page to keep in IndexedDB (local-store.js).
@@ -26,8 +26,6 @@ async function boot() {
   const mw = await M({ locateFile: f => new URL("gen/manifold/" + f, BASE).href });
   mw.setup();
   globalThis.MANIFOLD = mw;
-  const R = (await import(new URL("gen/wasm/roofgen.mjs", BASE).href)).default;
-  globalThis.ROOFGEN = await R({ locateFile: f => new URL("gen/wasm/" + f, BASE).href });
   const zip = await (await fetch(new URL("gen/pipeline.zip", BASE))).arrayBuffer();
   p.FS.mkdirTree("/work");
   p.unpackArchive(zip, "zip", { extractDir: "/work" });

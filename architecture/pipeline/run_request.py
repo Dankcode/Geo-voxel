@@ -8,8 +8,7 @@
 The house viewer runs these itself when it is served by `npm run app` (app/run-bridge.js: the Regenerate, Edit
 house data and Request generation buttons start this script on this computer); a viewer opened anywhere else shows
 the command to copy.
-Requirements (README → Install): pip install -r architecture/requirements.txt, and the CGAL roof tools
-(roofgen/build.sh). Every result is an IFC4 file that FreeCAD, Blender (Bonsai) or any BIM tool opens.
+Requirements (README → Install): pip install -r architecture/requirements.txt (nothing to compile). Every result is an IFC4 file that FreeCAD, Blender (Bonsai) or any BIM tool opens.
 
 The issue comes from one of the two issue forms (.github/ISSUE_TEMPLATE/generate-area.yml, restyle-building.yml),
 which the house viewer pre-fills when someone picks a spot on its world map. Issue-form bodies are markdown:
@@ -68,9 +67,6 @@ def require():
     """Stop early, with the fix, when a requirement is missing (README → Requirements)."""
     problems = []
     if sys.platform == "emscripten": return      # in the browser: the page loaded everything (browser.py)
-    for t in ("roofgen", "roofgen_exact"):
-        if not os.access(os.path.join(HERE, "roofgen", t), os.X_OK):
-            problems.append(f"the roof tool {t} is not built: bash architecture/pipeline/roofgen/build.sh")
     for m in ("numpy", "scipy", "shapely", "manifold3d", "matplotlib"):
         try: __import__(m)
         except ImportError: problems.append(f"the Python package {m} is missing: pip install -r architecture/requirements.txt")
