@@ -22,23 +22,15 @@ building-code rules. You get a 3D model (IFC4), blueprints and a JSON file per b
 
 ## Use it in your browser
 
-Open **<https://dankcode.github.io/Geo-voxel/houses/>** in Chrome, Edge, Firefox or Safari (a desktop or laptop;
-phones work for viewing). Everything works there, including **Request generation**, **Regenerate** and **Edit house
-data**: the generator itself runs inside the page.
+Open **<https://dankcode.github.io/Geo-voxel/houses/>** in Chrome, Edge, Firefox or Safari on a computer (phones work
+for viewing). Everything works there, including **Request generation**, **Regenerate** and **Edit house data**: the
+generator runs inside the page, on your own computer.
 
-**The one download.** The first time you generate something, the page asks first, then downloads the generator:
-
-| What | Size | Why |
-|---|---|---|
-| Python for the web ([Pyodide](https://pyodide.org)) with numpy, scipy and shapely | about 37 MB | the generator is written in Python |
-| the generator (Python) and the solid modeller (WebAssembly) | about 3 MB | planning, modelling, roofs |
-
-Your browser keeps it, so later runs start in a few seconds. Nothing is installed, and the houses are planned on your
-own computer, inside the tab; the only thing sent out is the map query for a new place, to your OpenStreetMap server.
+The first time you generate something, the page asks (1), then downloads about **40 MB** once: Python for the web
+([Pyodide](https://pyodide.org)) with numpy, scipy and shapely, and the generator. Press **Start in this browser** (2),
+or **Run it on my computer instead** (3) for the [install](#install). Keep the tab open while it runs.
 
 ![Generate it in this browser? The first run says how much it downloads](docs/img/guide/browser-01-ask.jpg)
-
-**How long it takes** (measured on a laptop; the tab must stay open):
 
 | Request | In the browser | With the [install](#install) |
 |---|---|---|
@@ -46,23 +38,15 @@ own computer, inside the tab; the only thing sent out is the map query for a new
 | Regenerate a house (plan its rooms again) | about 10 minutes per layout, up to 3 layouts | about 4 minutes per layout |
 | A new area | the 4 nearest houses, one after another | up to 12 houses |
 
-The progress box shows each step: **1 Python → 2 numpy, scipy → 3 tools → 4 generating**, with the log below.
-
-![Running in the browser: the four steps and the log](docs/img/guide/browser-02-running.jpg)
-
-**Where the results go.** Buildings made in the browser are saved **in that browser** (its site storage), listed with
-the others, and marked under **Map generator → Made in this browser**. To keep a file, open the building and use the
-**Save / export** bar: **IFC model (.ifc)**, game export, blueprint data or mesh. **Remove them from this browser**
-deletes them; clearing the site's data in your browser settings does too.
+Buildings made in the browser are saved **in that browser** and listed with the others (1). The **Save / export** bar
+downloads their files, including the **IFC model** (2). **Map generator → Made in this browser → Remove them from this
+browser** deletes them.
 
 ![A house made in the browser, with its IFC download](docs/img/guide/browser-03-done.jpg)
 
-![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
-
-Generation in the browser runs the same Python code and checks as on a computer, so it gives the same houses.
-
-**Generating a place outside the bundled map** needs your own OpenStreetMap key (free at Overpass.ch, about a minute
-to get): **[docs/GENERATE-A-PLACE.md](docs/GENERATE-A-PLACE.md)** ([中文](docs/GENERATE-A-PLACE.zh-CN.md)) shows every step.
+**A place outside the bundled map** needs your own OpenStreetMap key, free at Overpass.ch:
+**[docs/GENERATE-A-PLACE.md](docs/GENERATE-A-PLACE.md)** ([中文](docs/GENERATE-A-PLACE.zh-CN.md)) shows every step. The map
+query for that place is the only thing the page sends out.
 
 ## Install
 
@@ -104,69 +88,44 @@ The numbers in the screenshot above:
 
 Drag to orbit, right-drag to pan, scroll to zoom.
 
-### 1. Pick a building
+### 1. Pick a building and look inside
 
-Press **☰ Buildings list** (1) and click a building. The list has three example houses in five or six styles each, two
-generated streets in Baton Rouge, and Chinese high-rise apartment blocks.
-
-![The buildings list](docs/img/guide/tour-02-list.jpg)
-
-### 2. Look inside
-
-**Level 1 / Level 2** (1) cut the house open at that floor; **Shell only** hides the furniture. **Blueprint** draws
-every floor plan: point at a room for its name and size.
+Press **☰ Buildings list** and click a building: three example houses in five or six styles each, two generated
+streets in Baton Rouge, and Chinese high-rise blocks. **Level 1 / Level 2** (1) cut the house open at that floor;
+**Shell only** hides the furniture; **Blueprint** draws every floor plan (point at a room for its name and size).
 
 ![Level 1 cut open, with its furniture](docs/img/guide/tour-03-level1.jpg)
 
-![The blueprint of both floors](docs/img/guide/tour-04-blueprint.jpg)
+### 2. Generate a new area
 
-### 3. Generate a new area
+1. In **Map generator**, type an address, a place name or `latitude, longitude` (1) and press **Go**. Outside the bundled
+   Baton Rouge map this needs your saved OpenStreetMap key ([how to get one](docs/GENERATE-A-PLACE.md)).
+2. Click the map (2) to centre the area; the houses inside turn red. Set the radius (3), 1 to 2 blocks of about 110 m.
+3. Pick a style for the area (4), or one per house in the list, and press **Request generation**. Press **Show it here**
+   when it is done.
 
-0. For a place outside the bundled Baton Rouge map, save your OpenStreetMap key once in the **OpenStreetMap key** box
-   at the top of the panel: [Generate houses anywhere](docs/GENERATE-A-PLACE.md) shows how to get a free one.
-1. Open the **Map generator** tab. Type an address, a place name or `latitude, longitude` (1) and press **Go**.
-2. Click the map (2) to centre the area. The houses inside turn red.
-3. Set the radius (3): 1 to 2 blocks (one block is about 110 m).
-4. Pick one style for the whole area (4), keep **Inferred per house**, or set a style per house in the list.
-5. Press **Request generation** (5). In the browser it asks first ([Use it in your browser](#use-it-in-your-browser));
-   a progress box follows the run (about 10 minutes per house in the browser, 4 with the install); press
-   **Show it here** when it is done.
+![Sellwood, Portland: an area of 77 houses picked on the map](docs/img/guide/place-03-area.jpg)
 
-![The map generator with a 1.5-block area selected in Baton Rouge](docs/img/guide/tour-05-map.jpg)
+The map decides each house's type (ranch, bungalow, cottage, shotgun, townhouse or two-storey house) and style, and its
+rooms come from its own footprint.
 
-![Your OpenStreetMap key, saved in the Map generator](docs/img/guide/place-03-saved.jpg)
+### 3. Regenerate a house
 
-The map decides each house's type and style (ranch, bungalow, cottage, shotgun or two-storey house), and its rooms
-come from its own footprint.
-
-![Six of the houses generated on Park Boulevard and South 17th Street, Baton Rouge](docs/img/generated-streets.jpg)
-
-### 4. Regenerate a house
-
-Select a house and press **Regenerate…**:
-
-- **Storeys** (1) and **Style** (2) for the whole house;
-- the number of bedrooms, bathrooms, studies and WCs **on each floor** (3);
-- **Regenerate** (4) plans the house again from its map footprint with those numbers;
-- **Restyle only** (5) keeps the rooms and changes the exterior: walls, roof, windows, porch and trim.
-
-The original stays on the list; the new version is added next to it.
+Select a house and press **Regenerate…**. Set the **Storeys** (1) and **Style** (2), and the bedrooms, bathrooms,
+studies and WCs **on each floor** (3). **Regenerate** (4) plans the house again from its footprint; **Restyle only**
+(5) keeps the rooms and changes the walls, roof, windows, porch and trim. The original stays on the list.
 
 ![The Regenerate panel](docs/img/guide/tour-06-regenerate.jpg)
 
-The example houses are in the list in five or six styles each, all on one floor plan:
-
 ![2116 Quail Oak Drive: one floor plan in six styles](docs/img/same-plan-styles.jpg)
 
-### 5. High-rise apartments
+### 4. High-rise apartments
 
 The list also holds Chinese residential slabs of 10–34 storeys with 2, 4 or 6 flats a floor. Step through the floors
-with the floor picker (1) or the **[** and **]** keys. **Regenerate…** sets the storeys, flats per floor, flat size,
+with the floor picker (1) or the **[** and **]** keys; **Regenerate…** sets the storeys, flats per floor, flat size,
 bedrooms and one of five facades.
 
 ![Floor 4 of the 24-storey slab, cut open](docs/img/guide/tour-07-highrise.jpg)
-
-![The 24-storey slab: one plan, five facades](docs/img/viewer-highrise-styles.jpg)
 
 ## Change the house data
 
@@ -175,8 +134,6 @@ height, window sizes, materials, and a target area for each kind of room. **Edit
 without touching code, with a live sketch, and apply the result to the selected house:
 
 ![Edit house data: a new style made from Craftsman, with its sketch](docs/img/guide/data-03-style.jpg)
-
-![The same floor plan in the built-in Craftsman and in "My craftsman"](docs/img/guide/data-07-before-after.jpg)
 
 Your changes are saved in one small file, `architecture/data/house-data.json`, which you can also edit by hand.
 **Step-by-step guide: [docs/EDIT-HOUSE-DATA.md](docs/EDIT-HOUSE-DATA.md)** ([中文](docs/EDIT-HOUSE-DATA.zh-CN.md)).

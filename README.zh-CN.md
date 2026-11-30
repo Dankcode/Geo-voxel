@@ -24,26 +24,16 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 
 ## 在浏览器里使用
 
-用电脑上的 Chrome、Edge、Firefox 或 Safari 打开 **<https://dankcode.github.io/Geo-voxel/houses/>**（手机可以浏览，
-生成建议用电脑）。所有功能都能用，包括 **Request generation**、**Regenerate** 和 **Edit house data**：生成器就在
-网页里运行。
+用电脑上的 Chrome、Edge、Firefox 或 Safari 打开 **<https://dankcode.github.io/Geo-voxel/houses/>**（手机可以浏览）。
+所有功能都能用，包括 **Request generation**、**Regenerate** 和 **Edit house data**：生成器就在网页里、在你自己的电脑上运行。
 
-**只需下载一次。** 第一次生成时，页面会先询问，确认后下载生成器：
+第一次生成时，页面会先询问（1），然后一次性下载约 **40 MB**：网页版 Python（[Pyodide](https://pyodide.org)）、
+numpy、scipy、shapely 和生成器本身。点 **Start in this browser**（2）开始；想用[本机安装](#安装)就点
+**Run it on my computer instead**（3）。运行期间请不要关闭标签页。
 
-| 内容 | 大小 | 用途 |
-|---|---|---|
-| 网页版 Python（[Pyodide](https://pyodide.org)）以及 numpy、scipy、shapely | 约 37 MB | 生成器是用 Python 写的 |
-| 生成器本身（Python）和实体建模器（WebAssembly） | 约 3 MB | 规划、建模、屋顶 |
-
-浏览器会缓存这些文件，之后几秒钟就能启动。不需要安装任何东西，房子是在你自己的电脑上、
-在这个标签页里规划出来的；唯一发出去的，是生成新地点时向你的 OpenStreetMap 服务器发的地图查询。
-
-（这些文件和网站在同一个地址，不经过 jsDelivr 等第三方 CDN。国内访问 GitHub Pages 较慢时，第一次下载可能要
-几分钟；也可以按下面的步骤在本机安装。）
+（这些文件和网站在同一个地址，不经过第三方 CDN。国内访问 GitHub Pages 较慢时，第一次下载可能要几分钟。）
 
 ![是否在浏览器里生成？第一次会显示要下载多少](docs/img/guide/browser-01-ask.jpg)
-
-**需要多长时间**（笔记本电脑上实测；运行期间请不要关闭标签页）：
 
 | 操作 | 在浏览器里 | [本机安装](#安装)后 |
 |---|---|---|
@@ -51,23 +41,13 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 | 重新生成一栋房子（重新排房间） | 每个方案约 10 分钟，最多试 3 个方案 | 每个方案约 4 分钟 |
 | 生成新区域 | 离中心最近的 4 栋，逐栋生成 | 最多 12 栋 |
 
-进度框会显示每一步：**1 Python → 2 numpy、scipy → 3 工具 → 4 生成**，下面是运行日志。
-
-![在浏览器里运行：四个步骤和日志](docs/img/guide/browser-02-running.jpg)
-
-**结果保存在哪里。** 在浏览器里生成的建筑保存在**这个浏览器**里（网站存储），和其他建筑一起出现在列表中，
-并在 **Map generator → Made in this browser** 里列出。要保存文件，打开这栋建筑，用 **Save / export** 栏下载：
-**IFC model (.ifc)**、游戏导出、平面数据或网格。点 **Remove them from this browser** 可以删除它们；在浏览器设置里
-清除该网站的数据也会删除。
+在浏览器里生成的建筑保存在**这个浏览器**里，和其他建筑一起出现在列表中（1）。**Save / export** 栏可以下载它们的文件，
+包括 **IFC 模型**（2）。在 **Map generator → Made in this browser** 里点 **Remove them from this browser** 可以删除。
 
 ![在浏览器里生成的房子，带 IFC 下载按钮](docs/img/guide/browser-03-done.jpg)
 
-![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
-
-浏览器里跑的是和本机同一份 Python 代码和检查，生成的房子也一样。
-
-**要生成自带地图以外的地点**，需要你自己的 OpenStreetMap 密钥（在 Overpass.ch 免费申请，一分钟左右）：
-每一步见 **[docs/GENERATE-A-PLACE.zh-CN.md](docs/GENERATE-A-PLACE.zh-CN.md)**。
+**要生成自带地图以外的地点**，需要你自己的 OpenStreetMap 密钥（在 Overpass.ch 免费申请）：每一步见
+**[docs/GENERATE-A-PLACE.zh-CN.md](docs/GENERATE-A-PLACE.zh-CN.md)**。网页唯一发出去的，就是这个地点的地图查询。
 
 ## 安装
 
@@ -110,66 +90,42 @@ FreeCAD、Blender（Bonsai 插件）和各种 BIM 软件都能打开。
 
 鼠标左键拖动旋转，右键拖动平移，滚轮缩放。
 
-### 1. 选一栋建筑
+### 1. 选一栋建筑，看内部
 
-点 **☰ Buildings list**（1），再点一栋建筑。列表里有三栋示例住宅（每栋有五六种风格）、巴吞鲁日的两条生成街道，
-以及中国高层住宅楼。
-
-![建筑列表](docs/img/guide/tour-02-list.jpg)
-
-### 2. 看内部
-
-**Level 1 / Level 2**（1）在对应楼层把房子剖开；**Shell only** 隐藏家具。**Blueprint** 画出每一层的平面图，
-鼠标指到房间上会显示名称和面积。
+点 **☰ Buildings list**，再点一栋建筑：三栋示例住宅（每栋有五六种风格）、巴吞鲁日的两条生成街道和中国高层住宅楼。
+**Level 1 / Level 2**（1）在对应楼层把房子剖开；**Shell only** 隐藏家具；**Blueprint** 画出每一层的平面图
+（鼠标指到房间上会显示名称和面积）。
 
 ![在第 1 层剖开，带家具](docs/img/guide/tour-03-level1.jpg)
 
-![两层的平面图](docs/img/guide/tour-04-blueprint.jpg)
+### 2. 生成一个新区域
 
-### 3. 生成一个新区域
+1. 在 **Map generator** 页的（1）输入地址、地名或 `纬度, 经度`，点 **Go**。自带巴吞鲁日地图以外的地点需要先保存
+   OpenStreetMap 密钥（[怎么申请](docs/GENERATE-A-PLACE.zh-CN.md)）。
+2. 在地图上点一下（2）作为区域中心，范围内的房子会变红。用（3）设置半径：1 到 2 个街区，每个街区约 110 米。
+3. 在（4）给整个区域选一种风格（也可以在列表里逐栋选），点 **Request generation**。完成后点 **Show it here**。
 
-0. 要生成自带巴吞鲁日地图以外的地点，先在面板顶部的 **OpenStreetMap key** 框里保存一次你的 OpenStreetMap 密钥：
-   怎么免费申请见[在任意地点生成房子](docs/GENERATE-A-PLACE.zh-CN.md)。
-1. 切到 **Map generator** 页。在（1）输入地址、地名或 `纬度, 经度`，点 **Go**。
-2. 在地图上点一下（2），以那里为中心。范围内的房子会变成红色。
-3. 拖动（3）设置半径：1 到 2 个街区（一个街区约 110 米）。
-4. 在（4）给整个区域选一种风格，或者保持 **Inferred per house**（按每栋房子自动推断），也可以在列表里给每栋单独选。
-5. 点 **Request generation**（5）。在浏览器里会先询问（见[在浏览器里使用](#在浏览器里使用)），然后出现进度框（浏览器里
-   每栋约 10 分钟，本机安装后约 4 分钟），完成后点 **Show it here** 查看。
+![波特兰 Sellwood：在地图上选了一个有 77 栋房子的区域](docs/img/guide/place-03-area.jpg)
 
-![地图生成页：在巴吞鲁日选了 1.5 个街区](docs/img/guide/tour-05-map.jpg)
+每栋房子的类型（ranch 牧场式平房、bungalow 平房、cottage 小屋、shotgun 狭长"猎枪屋"、联排、两层住宅）和风格由地图数据决定，
+房间按它自己的轮廓来排。
 
-![在 Map generator 里保存好的 OpenStreetMap 密钥](docs/img/guide/place-03-saved.jpg)
+### 3. 重新生成一栋房子
 
-每栋房子的类型和风格（ranch 牧场式平房、bungalow 平房、cottage 小屋、shotgun 狭长"猎枪屋"、两层住宅）由地图数据决定，房间按它自己的轮廓来排。
-
-![在 Park Boulevard 和 South 17th Street 生成的六栋房子](docs/img/generated-streets.jpg)
-
-### 4. 重新生成一栋房子
-
-选中一栋房子，点 **Regenerate…**：
-
-- **Storeys**（1，层数）和 **Style**（2，风格）作用于整栋房子；
-- （3）设置**每一层**的卧室、卫生间、书房、厕所数量；
-- **Regenerate**（4）按这些数字，从地图轮廓重新规划整栋房子；
-- **Restyle only**（5）保留房间布局，只换外观：墙面、屋顶、窗、门廊和装饰线。
-
-原来的版本会保留在列表里，新版本加在它旁边。
+选中一栋房子，点 **Regenerate…**。设置 **Storeys**（1，层数）、**Style**（2，风格），以及**每一层**的卧室、卫生间、
+书房、厕所数量（3）。**Regenerate**（4）按地图轮廓重新规划；**Restyle only**（5）保留房间布局，只换墙面、屋顶、窗、
+门廊和装饰线。原来的版本会保留在列表里。
 
 ![Regenerate 面板](docs/img/guide/tour-06-regenerate.jpg)
 
-示例住宅在列表里都有五六种风格，用的是同一张平面图：
-
 ![2116 Quail Oak Drive：同一平面，六种风格](docs/img/same-plan-styles.jpg)
 
-### 5. 高层住宅
+### 4. 高层住宅
 
-列表里还有 10–34 层的中国住宅板楼，每层 2、4 或 6 户。用楼层选择器（1）或键盘 **[** 和 **]** 逐层查看。
+列表里还有 10–34 层的中国住宅板楼，每层 2、4 或 6 户。用楼层选择器（1）或键盘 **[** 和 **]** 逐层查看；
 **Regenerate…** 可以设置层数、每层户数、户型面积、卧室数和五种立面之一。
 
 ![24 层板楼的第 4 层剖切](docs/img/guide/tour-07-highrise.jpg)
-
-![24 层板楼：同一平面，五种立面](docs/img/viewer-highrise-styles.jpg)
 
 ## 修改房屋数据
 
@@ -178,8 +134,6 @@ FreeCAD、Blender（Bonsai 插件）和各种 BIM 软件都能打开。
 改好后可以直接应用到当前选中的房子：
 
 ![Edit house data：以 Craftsman 为基础做一个新风格，带草图](docs/img/guide/data-03-style.jpg)
-
-![同一平面：内置的 Craftsman 与自定义的 "My craftsman"](docs/img/guide/data-07-before-after.jpg)
 
 你的修改保存在一个小文件 `architecture/data/house-data.json` 里，也可以直接手动编辑。
 **详细步骤：[docs/EDIT-HOUSE-DATA.zh-CN.md](docs/EDIT-HOUSE-DATA.zh-CN.md)**（[English](docs/EDIT-HOUSE-DATA.md)）。
