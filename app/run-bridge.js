@@ -35,6 +35,8 @@ export function argsFor(req) {
             for (const [k, v] of Object.entries(req.styles)) st[pick(/^\d{1,15}$/, k, 'osm id')] = pick(STYLE, v, 'style');
             a.push('--styles', JSON.stringify(st));
         }
+        // your OpenStreetMap server (docs/GENERATE-A-PLACE.md); the key travels separately, in the environment
+        if (req.osm?.server != null) a.push('--osm-server', pick(/^https:\/\/[A-Za-z0-9.\-]+(:\d+)?\/[A-Za-z0-9_\-.~\/{}?=&%]{0,240}$/, req.osm.server, 'OpenStreetMap server'));
     } else if (req.type === 'regenerate') {
         a.push('--regenerate', pick(ID, req.area, 'area'), pick(KEY, req.key, 'key'));
         if (req.storeys != null) a.push('--storeys', String(int(req.storeys, 1, 2)));
@@ -145,7 +147,9 @@ export default function runBridge() {
                         const argv = [...py.pre, script, ...args];
                         job = { id: ++seq, state: 'running', log: '', result: null, args, started: Date.now(), ended: null };
                         const me = job;
-                        const p = spawn(py.cmd, argv, { cwd: repo, env: { ...process.env, PYTHONUNBUFFERED: '1' } });
+                        const env = { ...process.env, PYTHONUNBUFFERED: '1' };
+                        if (typeof body.osmKey === 'string' && body.osmKey) env.GEO_OSM_KEY = pick(/^[A-Za-z0-9_\-.~:+\/=]{1,200}$/, body.osmKey, 'OpenStreetMap key');
+                        const p = spawn(py.cmd, argv, { cwd: repo, env });
                         const take = d => {
                             me.log += d.toString();
                             const m = me.log.match(/^RESULT (\{.*\})$/m);

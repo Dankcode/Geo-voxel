@@ -16,6 +16,7 @@ building-code rules. You get a 3D model (IFC4), blueprints and a JSON file per b
 - [Use it in your browser](#use-it-in-your-browser) — nothing to install, generation included
 - [Install](#install) — faster generation on your own computer
 - [How to use it](#how-to-use-it) — a tour in screenshots
+- [Generate any place](docs/GENERATE-A-PLACE.md) — your free OpenStreetMap key, step by step
 - [Change the house data](#change-the-house-data) — your own styles and room sizes
 - [Export](#export) · [Command line](#command-line) · [Learn more](#learn-more)
 
@@ -32,8 +33,8 @@ data**: the generator itself runs inside the page.
 | Python for the web ([Pyodide](https://pyodide.org)) with numpy, scipy and shapely | about 37 MB | the generator is written in Python |
 | the generator (Python) and the solid modeller (WebAssembly) | about 3 MB | planning, modelling, roofs |
 
-Your browser keeps it, so later runs start in a few seconds. Nothing is installed and nothing is sent anywhere: the
-houses are planned on your own computer, inside the tab.
+Your browser keeps it, so later runs start in a few seconds. Nothing is installed, and the houses are planned on your
+own computer, inside the tab; the only thing sent out is the map query for a new place, to your OpenStreetMap server.
 
 ![Generate it in this browser? The first run says how much it downloads](docs/img/guide/browser-01-ask.jpg)
 
@@ -59,6 +60,9 @@ deletes them; clearing the site's data in your browser settings does too.
 ![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
 
 Generation in the browser runs the same Python code and checks as on a computer, so it gives the same houses.
+
+**Generating a place outside the bundled map** needs your own OpenStreetMap key (free at Overpass.ch, about a minute
+to get): **[docs/GENERATE-A-PLACE.md](docs/GENERATE-A-PLACE.md)** ([中文](docs/GENERATE-A-PLACE.zh-CN.md)) shows every step.
 
 ## Install
 
@@ -118,6 +122,8 @@ every floor plan: point at a room for its name and size.
 
 ### 3. Generate a new area
 
+0. For a place outside the bundled Baton Rouge map, save your OpenStreetMap key once in the **OpenStreetMap key** box
+   at the top of the panel: [Generate houses anywhere](docs/GENERATE-A-PLACE.md) shows how to get a free one.
 1. Open the **Map generator** tab. Type an address, a place name or `latitude, longitude` (1) and press **Go**.
 2. Click the map (2) to centre the area. The houses inside turn red.
 3. Set the radius (3): 1 to 2 blocks (one block is about 110 m).
@@ -127,6 +133,8 @@ every floor plan: point at a room for its name and size.
    **Show it here** when it is done.
 
 ![The map generator with a 1.5-block area selected in Baton Rouge](docs/img/guide/tour-05-map.jpg)
+
+![Your OpenStreetMap key, saved in the Map generator](docs/img/guide/place-03-saved.jpg)
 
 The map decides each house's type and style (ranch, bungalow, cottage, shotgun or two-storey house), and its rooms
 come from its own footprint.
@@ -193,6 +201,7 @@ The IFC4 model of each building is written on your computer when you generate it
 The viewer's buttons run these; you can too (with `.venv` active):
 
 ```sh
+export GEO_OSM_KEY=your-key                                               # a place outside the bundled map: docs/GENERATE-A-PLACE.md
 cd architecture/pipeline
 python run_request.py --lat 30.4380 --lon -91.1700 --blocks 1.5          # the houses around a point
 python run_request.py --restyle examples quailoak-s1 prairie              # same plan, another style
@@ -224,6 +233,7 @@ converts this generator's exports. Commit `a36cd10` is the last version with it.
 
 | Topic | Read |
 |---|---|
+| Generating houses anywhere (your OpenStreetMap key) | [docs/GENERATE-A-PLACE.md](docs/GENERATE-A-PLACE.md) |
 | Changing styles and room sizes | [docs/EDIT-HOUSE-DATA.md](docs/EDIT-HOUSE-DATA.md) |
 | How the houses are planned (cost function, checks, styles) | [architecture/README.md](architecture/README.md) |
 | High-rise apartments and the Chinese codes they follow | [architecture/highrise/README.md](architecture/highrise/README.md) |
@@ -238,6 +248,7 @@ Generated interiors are plausible and code-checked, not surveys of the real buil
 |---|---|
 | The buttons show a command instead of running | This copy of the viewer has no browser generator (`gen/` was not built: `npm run app:build`). Run the command in the repository folder, or start `npm run app`. |
 | The first browser run stops at step 1 or 2 | The download was blocked or cut off (a firewall, or no connection to the site). Reload and try again; on a slow connection the 40 MB can take a few minutes. |
+| **Add your OpenStreetMap key first**, or the key is refused | Get a free key and save it under **Map generator → OpenStreetMap key**: [docs/GENERATE-A-PLACE.md](docs/GENERATE-A-PLACE.md#when-it-does-not-work). |
 | A browser run is slow | Expected for planning (about 10 minutes per layout). Keep the tab in front: some browsers slow background tabs. For speed, use the install. |
 | `Missing requirements … the Python package … is missing` | `npm run app` found the wrong Python: activate `.venv` first or set `GEO_VOXEL_PYTHON`. |
 | A request runs for a long time | Planning and checking take a few minutes per house; the progress box shows the log. Only one request runs at a time. |

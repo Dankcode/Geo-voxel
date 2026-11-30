@@ -1,6 +1,7 @@
 // World map tool (2026-11-03; a "Map generator" tab since 2026-11-06): pick any spot on Earth, highlight 1–2 blocks around it, request its houses, restyle any
 // generated building in the paper's styles (Merrell et al. 2010, Fig. 9) and download a building's game export.
-// The bundled Baton Rouge data draws at once; anywhere else the map fetches OpenStreetMap live (Overpass, keyless).
+// The bundled Baton Rouge data draws at once; anywhere else the map fetches OpenStreetMap live (Overpass): through your
+// own key for a hosted Overpass server (2026-11-30, docs/GENERATE-A-PLACE.md), or the public servers for a quick look.
 // A request runs on the user's own computer: the page shows the run_request.py command for the area or building
 // picked here (the Python requirements in the README must be installed); the planned algorithm, no AI.
 const BLOCK_M = 110, MAX_HOUSES = 12;
@@ -131,6 +132,18 @@ app.insertAdjacentHTML("beforeend", `
     <div class="legend"><span><i style="background:var(--accent)"></i>houses in the area</span><span><i style="background:var(--ink)"></i>generated</span><span><i style="background:var(--muted);opacity:.5"></i>other houses</span></div>
     <div class="mtip" id="wm-tip">drag to pan · scroll or pinch to zoom · click to centre the area</div></div>
   <div class="side" id="wm-side">
+    <details class="card" id="wm-osm"><summary><b>OpenStreetMap key</b> <span id="wm-osmstate" class="m"></span></summary>
+      <p class="note">A new place is read from OpenStreetMap through an Overpass server. Generating one needs your own key
+        (free at Overpass.ch, about a minute to get): <a href="https://github.com/Dankcode/Geo-voxel/blob/main/docs/GENERATE-A-PLACE.md" target="_blank" rel="noopener">step-by-step guide</a>.</p>
+      <div class="row"><label for="wm-osmp">Server</label><select id="wm-osmp" style="flex:1"></select></div>
+      <div class="row" id="wm-osmurlrow" style="margin-top:6px"><label for="wm-osmurl">URL</label><input id="wm-osmurl" style="flex:1" placeholder="https://…/{key}/interpreter" spellcheck="false" autocomplete="off"></div>
+      <div class="row" id="wm-osmkeyrow" style="margin-top:6px"><label for="wm-osmkey">API key</label><input type="password" id="wm-osmkey" style="flex:1" spellcheck="false" autocomplete="off" placeholder="paste your key">
+        <button class="wbtn" type="button" id="wm-osmshow" aria-pressed="false">Show</button></div>
+      <div class="row" style="margin-top:8px"><button class="wbtn primary" type="button" id="wm-osmsave">Save and test</button>
+        <a id="wm-osmsign" class="wbtn" target="_blank" rel="noopener">Get a free key ↗</a></div>
+      <p class="note" id="wm-osmmsg" aria-live="polite"></p>
+      <p class="note">The key is kept in this browser only and is sent only to the server above.</p>
+    </details>
     <h2>Highlight an area</h2>
     <div class="row" id="wm-regions"></div>
     <div class="row" style="margin-top:8px"><input type="search" id="wm-find" placeholder="Address, place name, or lat, lon" aria-label="Go to an address, a place name, or a latitude and longitude" style="flex:1"><button class="wbtn" id="wm-findgo">Go</button></div>
@@ -148,6 +161,81 @@ app.insertAdjacentHTML("beforeend", `
     <div id="wm-areas"><p class="note">Loading…</p></div>
   </div>
 </section>`);
+
+// ---------- OpenStreetMap access (2026-11-30, docs/GENERATE-A-PLACE.md) ----------
+// Generating a new place reads OpenStreetMap through an Overpass server. The public servers are free but shared,
+// often busy and meant for light use, so a request asks for your own key for a hosted server. {key} in a URL is
+// replaced by the key. Overpass.ch's key also covers place search (a Nominatim-compatible endpoint).
+const OSM_PUBLIC = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const OSM_PRESETS = [
+  { id: "overpass_ch", name: "Overpass.ch (free tier: 10,000 requests a month)", url: "https://api.overpass.ch/v1/{key}/interpreter",
+    search: "https://api.overpass.ch/v1/{key}/nominatim/search", signup: "https://overpass.ch/signup" },
+  { id: "geofabrik", name: "Geofabrik (paid)", url: "https://overpass.geofabrik.de/{key}/api/interpreter", signup: "https://www.geofabrik.de/data/overpass-api.html" },
+  { id: "custom", name: "Another server (a URL with {key})", url: "", signup: "https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances" },
+  { id: "public", name: "Public servers, no key (a quick look only)", url: "" },
+];
+function osmCfg() {
+  let c = {}; try { c = JSON.parse(localStorage.getItem("mig-osm") || "{}") || {}; } catch { }
+  return { preset: OSM_PRESETS.some(p => p.id === c.preset) ? c.preset : "overpass_ch", url: c.url || "", key: c.key || "" };
+}
+const osmPreset = (c = osmCfg()) => OSM_PRESETS.find(p => p.id === c.preset);
+const osmTemplate = (c = osmCfg()) => c.preset === "public" ? null : (c.preset === "custom" ? c.url.trim() : osmPreset(c).url);
+function osmReady(c = osmCfg()) {              // enough to generate a new place
+  if (c.preset === "public") return true;
+  const t = osmTemplate(c);
+  return !!t && /^https:\/\//.test(t) && (!t.includes("{key}") || !!c.key.trim());
+}
+const osmFill = (t, c = osmCfg()) => t.replace("{key}", encodeURIComponent(c.key.trim()));
+const osmServers = (c = osmCfg()) => osmReady(c) && c.preset !== "public" ? [osmFill(osmTemplate(c), c)] : OSM_PUBLIC;
+function osmSearchURL(q, c = osmCfg()) {
+  const p = osmPreset(c);
+  if (p?.search && c.key.trim()) return `${osmFill(p.search, c)}?format=json&limit=1&q=${encodeURIComponent(q)}`;
+  return `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+}
+function osmState() {
+  const c = osmCfg(), el = document.getElementById("wm-osmstate");
+  if (el) el.textContent = c.preset === "public" ? "· public servers" : osmReady(c) ? "· key saved ✓" : "· needed to generate a new place";
+  return c;
+}
+function osmForm() {
+  const c = osmCfg(), sel = document.getElementById("wm-osmp");
+  sel.innerHTML = OSM_PRESETS.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  sel.value = c.preset; document.getElementById("wm-osmurl").value = c.url; document.getElementById("wm-osmkey").value = c.key;
+  const sync = () => {
+    const p = OSM_PRESETS.find(q => q.id === sel.value);
+    document.getElementById("wm-osmurlrow").hidden = p.id !== "custom";
+    document.getElementById("wm-osmkeyrow").hidden = p.id === "public";
+    const a = document.getElementById("wm-osmsign"); a.hidden = !p.signup; if (p.signup) a.href = p.signup;
+    a.textContent = p.id === "overpass_ch" ? "Get a free key ↗" : p.id === "custom" ? "List of servers ↗" : "Sign up ↗";
+  };
+  sel.onchange = sync; sync();
+  const show = document.getElementById("wm-osmshow"), key = document.getElementById("wm-osmkey");
+  show.onclick = () => { const on = key.type === "password"; key.type = on ? "text" : "password"; show.textContent = on ? "Hide" : "Show"; show.setAttribute("aria-pressed", String(on)); };
+  document.getElementById("wm-osmsave").onclick = async () => {
+    const n = { preset: sel.value, url: document.getElementById("wm-osmurl").value.trim(), key: key.value.trim() };
+    const msg = document.getElementById("wm-osmmsg");
+    if (!osmReady(n)) { msg.textContent = n.preset === "custom" && !/^https:\/\//.test(n.url) ? "Enter the server's https:// URL, with {key} where the key goes." : "Paste your API key first."; return; }
+    try { localStorage.setItem("mig-osm", JSON.stringify(n)); } catch { msg.textContent = "This browser would not save it (private window?)."; return; }
+    osmState(); msg.textContent = "Saved. Testing…";
+    const t = await osmTest(n); msg.textContent = t;
+    if (t.startsWith("✗")) document.getElementById("wm-osmstate").textContent = /refused/.test(t) ? "· key refused ✗" : "· no answer ✗";
+  };
+  osmState();
+  if (!osmReady(c)) document.getElementById("wm-osm").open = true;
+}
+async function osmTest(c = osmCfg()) {       // one tiny query: a status line for the panel
+  const q = "[out:json][timeout:15];node(1);out ids;";
+  for (const url of osmServers(c)) {
+    try {
+      const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      if (res.status === 401 || res.status === 403) return `✗ The server refused the key (HTTP ${res.status}). Check that you pasted all of it, and that the key is not limited to other websites.`;
+      if (res.status === 429) return "✓ The key works, but you have reached the server's rate limit for now; wait a minute.";
+      if (res.ok) return c.preset === "public" ? "✓ A public server answered. They are often busy: a key is more reliable." : "✓ The key works. You can generate new places now.";
+    } catch { }
+  }
+  return "✗ No answer from the server (offline, or the server blocks this page). Check the URL, or try again in a minute.";
+}
+osmForm();
 
 // ---------- data ----------
 let M = null, AREAS = [], BY_VK = {}, GEN = new Map();        // GEN: osm id → [{area, house}]
@@ -208,9 +296,10 @@ async function liveFetch(x, y, r) {
   const bb = `${(lat - dlat).toFixed(6)},${(lon - dlon).toFixed(6)},${(lat + dlat).toFixed(6)},${(lon + dlon).toFixed(6)}`;
   const q = `[out:json][timeout:25];(way["building"](${bb});way["highway"](${bb}););out tags geom;`;
   const tip = document.getElementById("wm-tip"); tip.textContent = "Loading OpenStreetMap…";
-  for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+  for (const url of osmServers()) {
     try {
       const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      if (res.status === 401 || res.status === 403) { tip.textContent = "Your OpenStreetMap key was refused: check it under OpenStreetMap key (top of this panel)."; return; }
       if (!res.ok) continue;
       const J = await res.json(), have = new Set(B.map(b => b.id));
       for (const e of J.elements || []) {
@@ -231,7 +320,8 @@ async function liveFetch(x, y, r) {
       recompute(); return;
     } catch { }
   }
-  tip.textContent = "OpenStreetMap could not be reached from this page (the server may be busy, or this view blocks it). Try again in a minute.";
+  tip.textContent = osmCfg().preset !== "public" && osmReady() ? "Your OpenStreetMap server did not answer. Try again in a minute."
+    : "The public OpenStreetMap servers are busy or unreachable. Add your own key (OpenStreetMap key, top of this panel) and try again.";
 }
 function polyTo(p, pts) { p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); p.closePath(); }
 const toXY = (lat, lon) => [(lon - M.origin[1]) * M.kx, (lat - M.origin[0]) * M.ky];
@@ -394,7 +484,7 @@ async function find() {
   if (b) { view.cx = b.cx; view.cy = b.cy; view.s = Math.max(view.s, 1.2); setCircle(b.cx, b.cy); return; }
   const tip = document.getElementById("wm-tip"); tip.textContent = `Looking up "${raw}"…`;
   try {
-    const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw)}`)).json();
+    const r = await (await fetch(osmSearchURL(raw))).json();
     if (!r.length) { tip.textContent = `Nothing found for "${raw}".`; return; }
     goTo(+r[0].lat, +r[0].lon); tip.textContent = r[0].display_name;
   } catch { tip.textContent = "Place search isn't reachable from this view; type a latitude and longitude instead."; }
@@ -414,6 +504,7 @@ function command(req) {
   if (req.type === "area") {
     let c = `python architecture/pipeline/run_request.py --lat ${req.center[0]} --lon ${req.center[1]} --blocks ${req.blocks} --style ${req.style || "auto"}`;
     if (req.styles && Object.keys(req.styles).length) c += ` --styles ${shq(JSON.stringify(req.styles))}`;
+    if (req.osm?.server) c += ` --osm-server ${shq(req.osm.server)}`;      // the key itself: GEO_OSM_KEY in the terminal
     return c;
   }
   if (req.type === "regenerate") {
@@ -443,7 +534,9 @@ const bridgeReady = (async () => {
 })();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function showCommand(cmd, msgEl, lead) {
-  msgEl.innerHTML = `${lead || `Runs on your computer (<a href="https://github.com/${esc(CFG.repo)}#install" target="_blank" rel="noopener">install</a>).
+  const keyNote = /--osm-server/.test(cmd) ? `<p class="note">First put your OpenStreetMap key in the terminal (once per window):
+    <code>export GEO_OSM_KEY=your-key</code> (Windows PowerShell: <code>$env:GEO_OSM_KEY="your-key"</code>).</p>` : "";
+  msgEl.innerHTML = keyNote + `${lead || `Runs on your computer (<a href="https://github.com/${esc(CFG.repo)}#install" target="_blank" rel="noopener">install</a>).
     Open the viewer with <code>npm run app</code> to run it with one click, or run this in the repository folder (or ask your CLI agent to), then reload the viewer:`}
     <code class="cmd" style="display:block;margin:6px 0;padding:6px 8px;font:12px/1.4 var(--mono);white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.12);border-radius:4px;user-select:all">${esc(cmd)}</code>
     <button class="wbtn" type="button" data-copy>Copy command</button> <button class="wbtn" type="button" data-close>Close</button>`;
@@ -467,7 +560,7 @@ async function runHere(req, cmd, msgEl) {
   msgEl.querySelector("[data-close]").onclick = () => { msgEl.innerHTML = ""; };
   const stateEl = msgEl.querySelector("[data-state]"), logEl = msgEl.querySelector("[data-log]");
   const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json", "X-Run-Token": st?.token || BRIDGE.token },
-    body: JSON.stringify({ request: req }) });
+    body: JSON.stringify({ request: req, osmKey: req.osm?.server ? osmCfg().key : undefined }) });
   const started = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (r.status === 409) { stateEl.textContent = "Another request is still running on this computer; wait for it, then press the button again."; return true; }
@@ -527,6 +620,7 @@ function argsFor(req) {          // the same arguments app/run-bridge.js builds
     a.push("--lat", String(req.center[0]), "--lon", String(req.center[1]), "--blocks", String(req.blocks), "--style", req.style || "auto",
       "--max", String(Math.min(BROWSER_MAX, req.houses?.length || BROWSER_MAX)));
     if (req.styles && Object.keys(req.styles).length) a.push("--styles", JSON.stringify(req.styles));
+    if (req.osm?.server) a.push("--osm-server", req.osm.server);
   } else if (req.type === "regenerate") {
     a.push("--regenerate", req.area, req.key);
     if (req.storeys) a.push("--storeys", String(req.storeys));
@@ -599,16 +693,27 @@ async function runInBrowser(req, cmd, msgEl) {
       msgEl.querySelector("[data-show]").onclick = () => { if (R.key) location.hash = R.key.replace(/_/g, "-"); location.reload(); };
     }
   };
-  genWorker.postMessage({ argv: argsFor(req), files, houseData: houseData || null });
+  const env = req.osm?.server ? { GEO_OSM_KEY: osmCfg().key } : {};      // the key goes in the environment, not the log
+  genWorker.postMessage({ argv: argsFor(req), files, houseData: houseData || null, env });
   return true;
 }
 document.getElementById("wm-req").addEventListener("click", async e => {
+  const msgEl = document.getElementById("wm-reqmsg");
+  if (M.live && !osmReady()) {                 // a new place (not the bundled data): needs an OpenStreetMap server and key
+    const card = document.getElementById("wm-osm"); card.open = true; card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    document.getElementById("wm-osmkey").focus();
+    document.getElementById("wm-osmmsg").innerHTML = "<b>Paste your key here</b>, press <b>Save and test</b>, then press Request generation again.";
+    msgEl.innerHTML = `<p class="note"><b>Add your OpenStreetMap key first</b> (OpenStreetMap key, at the top of this panel), then press Request generation again.
+      <a href="https://github.com/Dankcode/Geo-voxel/blob/main/docs/GENERATE-A-PLACE.md" target="_blank" rel="noopener">How to get one</a>.</p>`;
+    return;
+  }
+  const oc = osmCfg(), osm = M.live && oc.preset !== "public" ? { server: osmTemplate(oc) } : null;
   const [lat, lon] = toLL(circle[0], circle[1]);
   const style = document.getElementById("wm-style").value;
   const houses = inArea.slice(0, MAX_HOUSES);
   const styles = Object.fromEntries(Object.entries(perStyle).filter(([k]) => houses.some(b => b.id === k)));
   await queue({ type: "area", center: [+lat.toFixed(6), +lon.toFixed(6)], blocks: radiusBlocks, radius_m: Math.round(radiusBlocks * BLOCK_M), style, styles,
-    houses: houses.map(b => b.id), addresses: houses.map(b => b.addr || ""), max: MAX_HOUSES }, document.getElementById("wm-reqmsg"));
+    houses: houses.map(b => b.id), addresses: houses.map(b => b.addr || ""), max: MAX_HOUSES, osm }, msgEl);
 });
 // ---------- generated areas, the selected building, exports ----------
 function houseRow(a, h) {
@@ -625,7 +730,7 @@ function renderAreas() {
 function renderSel() {
   const el = document.getElementById("wm-sel");
   if (!selected) { el.innerHTML = ""; return; }
-  const g = GENM.get(selected.id) || [];
+  const g = GEN.get(selected.id) || [];
   el.innerHTML = `<div class="card"><b>${esc(selected.addr || "OSM " + selected.id)}</b>
     <ul class="hl">${g.map(z => houseRow(z.area, z.house)).join("")}</ul>
     <div class="row" style="margin-top:8px"><select id="wm-rs" aria-label="New style">${styleOptions()}</select><button class="wbtn" id="wm-rsgo">Regenerate in this style</button></div>

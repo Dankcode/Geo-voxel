@@ -6,7 +6,7 @@
 // runs browser.run(argv) (architecture/pipeline/browser.py), and posts back the viewer files of the new buildings and
 // every pipeline file the run changed, for the page to keep in IndexedDB (local-store.js).
 //
-// Messages in:  { argv: [...run_request.py arguments], files: [[path, text|bytes]], houseData: {...}|null }
+// Messages in:  { argv: [...run_request.py arguments], files: [[path, text|bytes]], houseData: {...}|null, env: {GEO_OSM_KEY} }
 // Messages out: { phase }, { log }, { done, result, viewer: [[path, text]], files: [[path, text|bytes]], index, areas, ifc }
 //               { error, log }
 const BASE = new URL("../", import.meta.url);          // …/houses/
@@ -62,10 +62,13 @@ onmessage = async ({ data }) => {
     post({ phase: "running" });
     const t0 = Date.now() - 2000;
     py.globals.set("ARGV", py.toPy(data.argv));
+    py.globals.set("ENV", py.toPy(data.env || {}));     // GEO_OSM_KEY for a new place (kept out of argv and the log)
     const res = await py.runPythonAsync(`
 import sys, json, os, shutil
 sys.path.insert(0, "/work/architecture/pipeline")
 os.environ["MPLBACKEND"] = "Agg"
+for k in ("GEO_OSM_KEY", "GEO_OSM_SERVER"): os.environ.pop(k, None)
+os.environ.update({str(k): str(v) for k, v in dict(ENV).items() if k in ("GEO_OSM_KEY", "GEO_OSM_SERVER")})
 shutil.rmtree("/out", ignore_errors=True)
 import browser
 json.dumps(browser.run(list(ARGV), "/out"), default=str)

@@ -120,7 +120,8 @@ python architecture/pipeline/generate_area.py --lat 30.4425 --lon -91.1659 --blo
 python architecture/build_viewer.py      # then: npm run app → http://localhost:5180/houses/
 ```
 
-`generate_area.py` fetches OpenStreetMap for the place (`fetch_osm.py`), keeps the houses (shotgun, cottage,
+`generate_area.py` fetches OpenStreetMap for the place (`fetch_osm.py`; set `GEO_OSM_KEY` to your Overpass key
+first, see [GENERATE-A-PLACE.md](GENERATE-A-PLACE.md)), keeps the houses (shotgun, cottage,
 bungalow, ranch, two-storey house, townhouse) and lists the rest as skipped with a reason, plans the nearest `--max`,
 gates them, builds the IFC4 models and writes the game exports to `architecture/areas/my-area/`.
 `--restyle <area-dir> <key> <style>` rebuilds one building in another style on the same plan.

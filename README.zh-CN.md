@@ -18,6 +18,7 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 - [在浏览器里使用](#在浏览器里使用) —— 不用安装，也能生成
 - [安装](#安装) —— 在本机生成更快
 - [使用方法](#使用方法) —— 截图教程
+- [在任意地点生成](docs/GENERATE-A-PLACE.zh-CN.md) —— 申请免费的 OpenStreetMap 密钥，一步步来
 - [修改房屋数据](#修改房屋数据) —— 自定义风格和房间面积
 - [导出](#导出) · [命令行](#命令行) · [常见问题](#常见问题)
 
@@ -34,8 +35,8 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 | 网页版 Python（[Pyodide](https://pyodide.org)）以及 numpy、scipy、shapely | 约 37 MB | 生成器是用 Python 写的 |
 | 生成器本身（Python）和实体建模器（WebAssembly） | 约 3 MB | 规划、建模、屋顶 |
 
-浏览器会缓存这些文件，之后几秒钟就能启动。不需要安装任何东西，也不会上传任何数据：房子是在你自己的电脑上、
-在这个标签页里规划出来的。
+浏览器会缓存这些文件，之后几秒钟就能启动。不需要安装任何东西，房子是在你自己的电脑上、
+在这个标签页里规划出来的；唯一发出去的，是生成新地点时向你的 OpenStreetMap 服务器发的地图查询。
 
 （这些文件和网站在同一个地址，不经过 jsDelivr 等第三方 CDN。国内访问 GitHub Pages 较慢时，第一次下载可能要
 几分钟；也可以按下面的步骤在本机安装。）
@@ -64,6 +65,9 @@ Layouts》（SIGGRAPH Asia 2010）。整个过程不调用 AI 模型：同样的
 ![Map generator → Made in this browser](docs/img/guide/browser-04-local.jpg)
 
 浏览器里跑的是和本机同一份 Python 代码和检查，生成的房子也一样。
+
+**要生成自带地图以外的地点**，需要你自己的 OpenStreetMap 密钥（在 Overpass.ch 免费申请，一分钟左右）：
+每一步见 **[docs/GENERATE-A-PLACE.zh-CN.md](docs/GENERATE-A-PLACE.zh-CN.md)**。
 
 ## 安装
 
@@ -124,6 +128,8 @@ FreeCAD、Blender（Bonsai 插件）和各种 BIM 软件都能打开。
 
 ### 3. 生成一个新区域
 
+0. 要生成自带巴吞鲁日地图以外的地点，先在面板顶部的 **OpenStreetMap key** 框里保存一次你的 OpenStreetMap 密钥：
+   怎么免费申请见[在任意地点生成房子](docs/GENERATE-A-PLACE.zh-CN.md)。
 1. 切到 **Map generator** 页。在（1）输入地址、地名或 `纬度, 经度`，点 **Go**。
 2. 在地图上点一下（2），以那里为中心。范围内的房子会变成红色。
 3. 拖动（3）设置半径：1 到 2 个街区（一个街区约 110 米）。
@@ -132,6 +138,8 @@ FreeCAD、Blender（Bonsai 插件）和各种 BIM 软件都能打开。
    每栋约 10 分钟，本机安装后约 4 分钟），完成后点 **Show it here** 查看。
 
 ![地图生成页：在巴吞鲁日选了 1.5 个街区](docs/img/guide/tour-05-map.jpg)
+
+![在 Map generator 里保存好的 OpenStreetMap 密钥](docs/img/guide/place-03-saved.jpg)
 
 每栋房子的类型和风格（ranch 牧场式平房、bungalow 平房、cottage 小屋、shotgun 狭长"猎枪屋"、两层住宅）由地图数据决定，房间按它自己的轮廓来排。
 
@@ -196,6 +204,7 @@ FreeCAD、Blender（Bonsai 插件）和各种 BIM 软件都能打开。
 查看器的按钮就是在调用这些命令，你也可以自己运行（先激活 `.venv`）：
 
 ```sh
+export GEO_OSM_KEY=你的密钥                                               # 自带地图以外的地点：见 docs/GENERATE-A-PLACE.zh-CN.md
 cd architecture/pipeline
 python run_request.py --lat 30.4380 --lon -91.1700 --blocks 1.5          # 生成某点周围的房子
 python run_request.py --restyle examples quailoak-s1 prairie              # 同一平面，换风格
@@ -230,6 +239,7 @@ AI 编程助手（Claude Code、Codex、Cursor 等）也可以替你执行这些
 |---|---|
 | 按钮显示一条命令，而不是直接运行 | 这个查看器副本没有打包浏览器生成器（没有运行 `npm run app:build`）。在仓库目录里运行那条命令，或者改用 `npm run app`。 |
 | 浏览器第一次运行停在第 1 或第 2 步 | 下载被拦截或中断（防火墙、网络断开）。刷新后重试；网速慢时 40 MB 可能要几分钟。 |
+| 提示 **Add your OpenStreetMap key first**，或者密钥被拒绝 | 申请免费密钥并保存在 **Map generator → OpenStreetMap key** 里：见 [docs/GENERATE-A-PLACE.zh-CN.md](docs/GENERATE-A-PLACE.zh-CN.md#出问题时)。 |
 | 浏览器里运行很慢 | 规划房间本来就慢（每个方案约 10 分钟）。请把标签页放在前台，有些浏览器会降低后台标签页的速度。想更快就在本机安装。 |
 | 提示 `the Python package … is missing` | `npm run app` 用错了 Python：先激活 `.venv`，或设置 `GEO_VOXEL_PYTHON`。 |
 | 生成要很久 | 每栋房子的规划和检查要几分钟，进度框里能看到日志。同一时间只运行一个请求。 |

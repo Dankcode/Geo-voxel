@@ -21,7 +21,7 @@ browse and export everything, and shows the command to run for anything new.
 
 | Path | What it is |
 |---|---|
-| `pipeline/` | The Python pipeline. The entry points are `run_request.py` (one request from the viewer), `generate_area.py` (an area or a restyle), `fetch_osm.py` (OpenStreetMap for any place) and `export_game.py`. `kernel.py` is the solid modeller (manifold3d) and `ifcwrite.py` the IFC4 writer (plain Python). |
+| `pipeline/` | The Python pipeline. The entry points are `run_request.py` (one request from the viewer), `generate_area.py` (an area or a restyle), `fetch_osm.py` (OpenStreetMap for any place, through your key: `GEO_OSM_KEY`, docs/GENERATE-A-PLACE.md) and `export_game.py`. `kernel.py` is the solid modeller (manifold3d) and `ifcwrite.py` the IFC4 writer (plain Python). |
 | `pipeline/browser.py`, `pipeline/m3js.py` | Run the pipeline inside a web page (Pyodide): in-process stand-ins for subprocess and urllib, and manifold3d's API on its WebAssembly build. `build_browser.py` packs everything into `app/public/houses/gen/`. |
 | `pipeline/housedata.py` | Reads your house data (`data/house-data.json`): style and room-size changes on top of `styles.py` and `programs.py`. |
 | `pipeline/roofs.py` | The roofs, in plain Python: every face drains outward to its own eave, never onto an upper storey. |

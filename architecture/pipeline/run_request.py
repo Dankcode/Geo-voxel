@@ -103,7 +103,12 @@ def main():
     ap.add_argument("--gfa", type=int); ap.add_argument("--bedrooms", type=int); ap.add_argument("--bathrooms", type=int)
     ap.add_argument("--max", type=int, default=12, help="most houses an area request plans (the nearest)")
     ap.add_argument("--summary")
+    ap.add_argument("--osm-server", default=None, help="Overpass interpreter URL with {key} (or GEO_OSM_SERVER)")
+    ap.add_argument("--osm-key", default=None, help="your OpenStreetMap data key (or GEO_OSM_KEY): docs/GENERATE-A-PLACE.md")
     a = ap.parse_args()
+    # the OpenStreetMap server and key reach fetch_osm.py through the environment (never written to a file or the log)
+    if a.osm_server: os.environ["GEO_OSM_SERVER"] = a.osm_server
+    if a.osm_key: os.environ["GEO_OSM_KEY"] = a.osm_key
     if a.regenerate or a.highrise:
         require()
         import generate_area as GA
